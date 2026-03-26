@@ -1,0 +1,422 @@
+﻿% !TeX program = xelatex
+\documentclass[12pt,a4paper]{article}
+
+% Поля
+\usepackage{geometry}
+\geometry{margin=1.5cm}
+
+% Язык + шрифты (XeLaTeX)
+\usepackage{fontspec}
+\setmainfont{Times New Roman}
+\usepackage{polyglossia}
+\setdefaultlanguage{russian}
+
+% Математика
+\usepackage{amsmath,amssymb,mathtools}
+\usepackage{bm}
+
+% Таблицы
+\usepackage{booktabs}
+
+% Гиперссылки
+\usepackage{hyperref}
+\hypersetup{
+  unicode=true,
+  colorlinks=true,
+  linkcolor=black,
+  urlcolor=blue,
+  citecolor=black,
+  pdftitle={Домашнее задание по предмету Байесовские методы}
+}
+
+% Операторы
+\DeclareMathOperator{\Var}{Var}
+\DeclareMathOperator{\Cov}{Cov}
+\DeclareMathOperator{\Med}{Med}
+\DeclareMathOperator{\Mode}{Mode}
+\DeclareMathOperator{\E}{\mathbb{E}}
+
+\title{\textbf{Домашнее задание №2\\ по предмету Байесовские методы}}
+\author{Денис Мурадян}
+\date{\today}
+
+\begin{document}
+
+\maketitle
+
+\section*{Задача 1}
+
+\subsection*{Условие}
+
+Пусть наблюдения $y_1,\dots,y_n$ независимы и распределены равномерно на отрезке $[0,\tau]$, где
+$\tau>0$ --- неизвестный параметр:
+\[
+y_i \sim \mathrm{Unif}(0,\tau).
+\]
+
+Требуется:
+\begin{enumerate}
+    \item Выписать функцию правдоподобия и найти оценку максимального правдоподобия.
+    \item Подобрать сопряжённое распределение.
+    \item Найти апостериорное распределение.
+    \item Найти математическое ожидание, медиану и моду апостериорного распределения.
+\end{enumerate}
+
+\subsection*{Решение}
+
+Обозначим
+\[
+y_{max}=\max_{i=1,\dots,n} y_i.
+\]
+
+\subsubsection*{1) Правдоподобие и ОМП}
+
+Так как $y_i \sim \mathrm{Unif}(0,\tau)$, то
+\[
+p(y_i|\tau)=\frac{1}{\tau} I\{y_i \le \tau\}.
+\]
+
+В силу независимости:
+\[
+p(y_{1:n}|\tau)=\prod_{i=1}^{n} \frac{1}{\tau} I\{y_i \le \tau\}
+= \frac{1}{\tau^n} I\{y_{max} \le \tau\}.
+\]
+
+Тогда
+\[
+\hat{\tau}_{ML}=
+\arg\max_{\tau} \frac{1}{\tau^n} I\{y_{max} \le \tau\}.
+\]
+
+При $\tau \ge y_{max}$ функция $\tau^{-n}$ убывает, поэтому максимум достигается в точке
+\[
+\hat{\tau}_{ML}=y_{max}.
+\]
+
+\subsubsection*{2) Сопряжённое распределение}
+
+Выберем априорное распределение из семейства Парето:
+\[
+\tau \sim P(k,\tau_m),
+\]
+с плотностью
+\[
+p(\tau)=k\tau_m^k \tau^{-(k+1)} I\{\tau_m \le \tau\}.
+\]
+
+\subsubsection*{3) Апостериорное распределение}
+
+По формуле Байеса:
+\[
+p(\tau|Y) \propto p(Y|\tau)p(\tau).
+\]
+
+Подставим:
+\[
+p(\tau | Y) \propto
+\frac{1}{\tau^n} I\{y_{max} \le \tau\} \cdot
+k\tau_m^k \tau^{-(k+1)} I\{\tau_m \le \tau\}.
+\]
+
+Собираем степени и индикаторы:
+\[
+p(\tau | Y) \propto
+\tau^{-(n+k+1)} I\{\max(y_{max}, \tau_m) \le \tau\}.
+\]
+
+Следовательно,
+\[
+\tau | Y \sim P(n+k,\ \max(y_{max}, \tau_m)).
+\]
+
+Обозначим
+\[
+\hat{\tau}_m=\max(y_{max}, \tau_m).
+\]
+
+Тогда плотность апостериорного распределения:
+\[
+p(\tau | Y) = (k+n)\hat{\tau}_m^{k+n} \tau^{-(k+n+1)} I\{\hat{\tau}_m \le \tau\}.
+\]
+
+\subsubsection*{4) Характеристики апостериорного распределения}
+
+\begin{description}
+
+\item[Математическое ожидание]
+
+\[
+\mathbb{E}[\tau | Y]
+= (k+n)\hat{\tau}_m^{k+n} \int_{\hat{\tau}_m}^{\infty}\tau^{-(k+n)} d\tau.
+\]
+
+Вычислим интеграл:
+\[
+\int_{\hat{\tau}_m}^{\infty}\tau^{-(k+n)} d\tau
+= \frac{\hat{\tau}_m^{-(k+n-1)}}{k+n-1}, \quad k+n>1.
+\]
+
+Тогда
+\[
+\mathbb{E}[\tau | Y]
+= \frac{(k+n)\hat{\tau}_m}{k+n-1}.
+\]
+
+\item[Медиана]
+
+Найдём из условия $P(\tau \le m)=\frac12$:
+\[
+1-\left(\frac{\hat{\tau}_m}{m}\right)^{k+n}=\frac12.
+\]
+
+Отсюда
+\[
+\left(\frac{\hat{\tau}_m}{m}\right)^{k+n}=\frac12,
+\quad
+m=\hat{\tau}_m 2^{1/(k+n)}.
+\]
+
+\[
+\mathbb{M}[\tau|Y]=\hat{\tau}_m 2^{1/(k+n)}.
+\]
+
+\item[Мода]
+
+Так как плотность
+\[
+p(\tau|Y)\propto \tau^{-(k+n+1)}
+\]
+монотонно убывает по $\tau$, максимум достигается в левой границе:
+
+\[
+\mathbb{M}o[\tau | Y]=\hat{\tau}_m.
+\]
+
+\end{description}
+
+\section*{Задача 2}
+
+\subsection*{Условие}
+
+Рассмотрим плотность на $x>0$:
+\[
+p(x)=\frac{\beta^\alpha}{\Gamma(\alpha)}x^{\alpha-1}e^{-\beta x},
+\qquad \alpha>0,\ \beta>0.
+\]
+
+Требуется:
+\begin{enumerate}
+    \item Представить эту плотность в форме экспоненциального семейства
+    \[
+    p(x\mid \theta)=f(x)\,\frac{1}{g(\theta)}\exp\bigl(\theta^\top u(x)\bigr),
+    \]
+    явно указав:
+    \begin{itemize}
+        \item базовую часть $f(x)$,
+        \item вектор статистик $u(x)$,
+        \item естественные параметры $\theta$,
+        \item нормировочную константу $g(\theta)$.
+    \end{itemize}
+    \item Используя дифференцирование логарифма нормировочной константы, найти выражения для:
+    \[
+    \E[X] \quad \text{и} \quad \E[\ln X].
+    \]
+\end{enumerate}
+
+\subsection*{Решение}
+
+\subsubsection*{1) Представление в виде экспоненциального семейства}
+
+Рассмотрим плотность
+\[
+p(x)=\frac{\beta^\alpha}{\Gamma(\alpha)}x^{\alpha-1}e^{-\beta x}, \qquad x>0.
+\]
+
+Перепишем её в экспоненциальной форме:
+\[
+p(x)
+=
+\mathbf{1}\{x>0\}
+\exp\Bigl(
+(\alpha-1)\ln x - \beta x + \alpha \ln \beta - \ln \Gamma(\alpha)
+\Bigr).
+\]
+
+Теперь сгруппируем слагаемые:
+\[
+p(x)
+=
+\mathbf{1}\{x>0\}
+\exp\Bigl(
+(\alpha-1)\ln x - \beta x
+\Bigr)
+\cdot
+\exp\Bigl(
+\alpha \ln \beta - \ln \Gamma(\alpha)
+\Bigr).
+\]
+
+Сравнивая с общей формой экспоненциального семейства
+\[
+p(x \mid \theta)
+=
+f(x)\frac{1}{g(\theta)} \exp\bigl(\theta^\top u(x)\bigr),
+\]
+выделяем соответствующие компоненты.
+
+Базовая часть:
+\[
+f(x)=\mathbf{1}\{x>0\}.
+\]
+
+Вектор статистик:
+\[
+u(x)=
+\begin{pmatrix}
+\ln x\\
+x
+\end{pmatrix}.
+\]
+
+Естественные параметры:
+\[
+\theta=
+\begin{pmatrix}
+\alpha-1\\
+-\beta
+\end{pmatrix}.
+\]
+
+Действительно,
+\[
+\theta^\top u(x)=(\alpha-1)\ln x - \beta x.
+\]
+
+Нормировочная константа определяется из оставшейся части:
+\[
+\frac{1}{g(\theta)}=\exp\bigl(\alpha \ln \beta - \ln \Gamma(\alpha)\bigr)
+=\frac{\beta^\alpha}{\Gamma(\alpha)},
+\]
+откуда
+\[
+g(\theta)=\frac{\Gamma(\alpha)}{\beta^\alpha}.
+\]
+
+
+Таким образом,
+\[
+p(x \mid \theta)
+=
+\mathbf{1}\{x>0\}
+\frac{1}{g(\theta)}
+\exp\bigl(\theta^\top u(x)\bigr),
+\]
+где
+\[
+u(x)=
+\begin{pmatrix}
+\ln x\\
+x
+\end{pmatrix},
+\qquad
+\theta=
+\begin{pmatrix}
+\alpha-1\\
+-\beta
+\end{pmatrix},
+\qquad
+g(\theta)=\frac{\Gamma(\alpha)}{\beta^\alpha}.
+\]
+
+\subsubsection*{2) Нахождение $\E[X]$ и $\E[\ln X]$}
+
+Для экспоненциального семейства вида
+\[
+p(x\mid \theta)=f(x)\frac{1}{g(\theta)}\exp\bigl(\theta^\top u(x)\bigr)
+\]
+выполняется соотношение
+\[
+\E_\theta[u_i(X)] = \frac{\partial}{\partial \theta_i}\ln g(\theta).
+\]
+
+В нашем случае
+\[
+u_1(X)=\ln X,\qquad u_2(X)=X,
+\]
+следовательно,
+\[
+\E[\ln X]=\frac{\partial}{\partial \theta_1}\ln g(\theta),
+\qquad
+\E[X]=\frac{\partial}{\partial \theta_2}\ln g(\theta).
+\]
+
+Так как
+\[
+g(\theta)=\frac{\Gamma(\alpha)}{\beta^\alpha},
+\]
+то
+\[
+\ln g(\theta)=\ln\Gamma(\alpha)-\alpha\ln\beta.
+\]
+
+\paragraph{Нахождение $\E[\ln X]$.}
+
+Поскольку
+\[
+\theta_1=\alpha-1,
+\]
+то дифференцирование по $\theta_1$ эквивалентно дифференцированию по $\alpha$:
+\[
+\E[\ln X]
+=
+\frac{\partial}{\partial \theta_1}\ln g(\theta)
+=
+\frac{\partial}{\partial \alpha}\bigl(\ln\Gamma(\alpha)-\alpha\ln\beta\bigr).
+\]
+
+Отсюда
+\[
+\E[\ln X]=\psi(\alpha)-\ln\beta,
+\]
+где
+\[
+\psi(\alpha)=\frac{d}{d\alpha}\ln\Gamma(\alpha)
+\]
+--- дигамма-функция.
+
+\paragraph{Нахождение $\E[X]$.}
+
+Поскольку
+\[
+\theta_2=-\beta,
+\]
+то
+\[
+\frac{\partial}{\partial \theta_2}=-\frac{\partial}{\partial \beta}.
+\]
+Следовательно,
+\[
+\E[X]
+=
+\frac{\partial}{\partial \theta_2}\ln g(\theta)
+=
+-\frac{\partial}{\partial \beta}\bigl(\ln\Gamma(\alpha)-\alpha\ln\beta\bigr).
+\]
+
+Так как \(\ln\Gamma(\alpha)\) не зависит от \(\beta\), получаем
+\[
+\E[X]
+=
+-\left(-\frac{\alpha}{\beta}\right)
+=
+\frac{\alpha}{\beta}.
+\]
+
+Итак,
+\[
+\E[X]=\frac{\alpha}{\beta},
+\qquad
+\E[\ln X]=\psi(\alpha)-\ln\beta.
+\]
+
+\end{document}
