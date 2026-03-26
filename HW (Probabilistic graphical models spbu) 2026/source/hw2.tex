@@ -1,0 +1,383 @@
+% !TeX program = xelatex
+\documentclass[12pt,a4paper]{article}
+
+% Поля
+\usepackage{geometry}
+\geometry{margin=1.5cm}
+
+% Язык + шрифты (XeLaTeX)
+\usepackage{fontspec}
+\setmainfont{Times New Roman}
+\usepackage{polyglossia}
+\setdefaultlanguage{russian}
+
+% Математика
+\usepackage{amsmath,amssymb,mathtools}
+\usepackage{bm}
+
+% Таблицы
+\usepackage{booktabs}
+
+% Гиперссылки
+\usepackage{hyperref}
+\hypersetup{
+  unicode=true,
+  colorlinks=true,
+  linkcolor=black,
+  urlcolor=blue,
+  citecolor=black,
+  pdftitle={Домашнее задание №2 по предмету Вероятностные графические модели}
+}
+
+\DeclareMathOperator{\Var}{Var}
+\DeclareMathOperator{\Cov}{Cov}
+
+\title{\textbf{Домашнее задание №2\\ по предмету Вероятностные графические модели}}
+\author{Денис Мурадян}
+\date{\today}
+
+\begin{document}
+
+\maketitle
+
+\section*{Задача 1}
+
+\subsection*{Условие}
+
+Монетку бросили $N=20$ раз: орёл $N_1=14$, решка $N_0=6$.
+
+\begin{enumerate}
+\item Найти оценку максимального правдоподобия.
+\item Рассмотреть априоры:
+\begin{itemize}
+    \item (A) $\mathrm{Beta}(1,1)$
+    \item (B) $\mathrm{Beta}\left(\frac12,\frac12\right)$
+    \item (C) $\mathrm{Beta}(20,20)$
+\end{itemize}
+Для каждого найти:
+\begin{itemize}
+    \item апостериорное распределение $p(\theta\mid D)$
+    \item апостериорное среднее $\mathbb{E}[\theta\mid D]$
+    \item $\theta_{\text{MAP}}$
+    \item предсказательную вероятность следующего орла
+\end{itemize}
+\item У какого априора влияние данных слабее всего?
+\end{enumerate}
+
+\subsection*{Решение}
+
+Пусть $\theta=P(\text{орёл})$.
+
+\subsubsection*{1) Оценка максимального правдоподобия}
+
+\[
+\hat\theta_{\text{MLE}}=\frac{N_1}{N}=\frac{14}{20}=0.7.
+\]
+
+\subsubsection*{2) Байесовский анализ}
+
+Для априора $\mathrm{Beta}(\alpha,\beta)$:
+
+\[
+\theta\mid D \sim \mathrm{Beta}(\alpha+N_1,\beta+N_0).
+\]
+
+\[
+\mathbb{E}[\theta\mid D]=\frac{\alpha+N_1}{\alpha+\beta+N},
+\quad
+\theta_{\text{MAP}}=\frac{\alpha+N_1-1}{\alpha+\beta+N-2},
+\]
+
+\[
+P(x_{\text{new}}=\text{орёл}\mid D)=\mathbb{E}[\theta\mid D].
+\]
+
+\paragraph{(A) $\mathrm{Beta}(1,1)$}
+
+\[
+\theta\mid D \sim \mathrm{Beta}(15,7),
+\quad
+\mathbb{E}[\theta\mid D]=\frac{15}{22},
+\]
+
+\[
+\theta_{\text{MAP}}=\frac{14}{20}=0.7,
+\quad
+P(x_{\text{new}}=\text{орёл}\mid D)=\frac{15}{22}.
+\]
+
+\paragraph{(B) $\mathrm{Beta}\left(\frac12,\frac12\right)$}
+
+\[
+\theta\mid D \sim \mathrm{Beta}\left(\frac{29}{2},\frac{13}{2}\right),
+\quad
+\mathbb{E}[\theta\mid D]=\frac{29}{42},
+\]
+
+\[
+\theta_{\text{MAP}}=\frac{27}{38},
+\quad
+P(x_{\text{new}}=\text{орёл}\mid D)=\frac{29}{42}.
+\]
+
+\paragraph{(C) $\mathrm{Beta}(20,20)$}
+
+\[
+\theta\mid D \sim \mathrm{Beta}(34,26),
+\quad
+\mathbb{E}[\theta\mid D]=\frac{17}{30},
+\]
+
+\[
+\theta_{\text{MAP}}=\frac{33}{58},
+\quad
+P(x_{\text{new}}=\text{орёл}\mid D)=\frac{17}{30}.
+\]
+
+\subsubsection*{3) Влияние априора}
+
+Наименьшее влияние данных наблюдается при априоре $\mathrm{Beta}(20,20)$,
+так как он имеет наибольшую концентрацию параметров и сильнее всего
+тянет оценку к $0.5$.
+
+
+\section*{Задача 2}
+
+\subsection*{Условие}
+
+Кубик с $K=4$ исходами $\{1,2,3,4\}$ бросили $N=30$ раз и получили:
+\[
+N_1=3,\quad N_2=7,\quad N_3=10,\quad N_4=10.
+\]
+
+Априор:
+\[
+\theta\sim \mathrm{Dir}(2,2,2,2).
+\]
+
+\begin{enumerate}
+\item Найти MLE-оценки
+\item Найти апостериорное распределение
+\item Найти MAP-оценку
+\item Найти предсказательную вероятность
+\item Сравнить результаты
+\end{enumerate}
+
+\subsection*{Решение}
+
+Обозначим
+\[
+\theta=(\theta_1,\theta_2,\theta_3,\theta_4),
+\qquad
+\theta_k=P(X=k),
+\qquad
+\sum_{k=1}^4 \theta_k=1.
+\]
+
+\subsubsection*{1) Оценки максимального правдоподобия}
+
+Для мультиномиальной модели оценки максимального правдоподобия имеют вид
+\[
+\hat\theta_k^{\text{MLE}}=\frac{N_k}{N}.
+\]
+
+Подставим наблюдаемые частоты:
+\[
+\hat\theta^{\text{MLE}}
+=
+\left(
+\frac{3}{30},
+\frac{7}{30},
+\frac{10}{30},
+\frac{10}{30}
+\right)
+=
+\left(
+\frac{1}{10},
+\frac{7}{30},
+\frac{1}{3},
+\frac{1}{3}
+\right).
+\]
+
+Численно:
+\[
+\hat\theta^{\text{MLE}}
+\approx
+(0.1,\ 0.2333,\ 0.3333,\ 0.3333).
+\]
+
+\subsubsection*{2) Апостериорное распределение $p(\theta\mid D)$}
+
+Для сопряжённой пары multinomial--Dirichlet, если
+\[
+\theta\sim \mathrm{Dir}(\alpha_1,\alpha_2,\alpha_3,\alpha_4),
+\]
+то после наблюдения данных $D$ апостериорное распределение имеет вид
+\[
+\theta\mid D\sim \mathrm{Dir}(\alpha_1+N_1,\alpha_2+N_2,\alpha_3+N_3,\alpha_4+N_4).
+\]
+
+Здесь
+\[
+\alpha=(2,2,2,2),
+\]
+поэтому
+\[
+\theta\mid D\sim \mathrm{Dir}(2+3,\ 2+7,\ 2+10,\ 2+10)
+=
+\mathrm{Dir}(5,9,12,12).
+\]
+
+\subsubsection*{3) MAP-оценка}
+
+Для распределения
+\[
+\mathrm{Dir}(\gamma_1,\gamma_2,\gamma_3,\gamma_4)
+\]
+MAP-оценка задаётся формулой
+\[
+\hat\theta_k^{\text{MAP}}
+=
+\frac{\gamma_k-1}{\sum_{j=1}^4 \gamma_j - 4},
+\]
+если все $\gamma_k>1$.
+
+В нашем случае апостериорные параметры:
+\[
+\gamma=(5,9,12,12).
+\]
+Их сумма равна
+\[
+\sum_{j=1}^4 \gamma_j = 5+9+12+12=38.
+\]
+
+Следовательно,
+\[
+\hat\theta_k^{\text{MAP}}=\frac{\gamma_k-1}{38-4}=\frac{\gamma_k-1}{34}.
+\]
+
+Тогда
+\[
+\hat\theta^{\text{MAP}}
+=
+\left(
+\frac{5-1}{34},
+\frac{9-1}{34},
+\frac{12-1}{34},
+\frac{12-1}{34}
+\right)
+=
+\left(
+\frac{4}{34},
+\frac{8}{34},
+\frac{11}{34},
+\frac{11}{34}
+\right).
+\]
+
+Можно немного сократить:
+\[
+\hat\theta^{\text{MAP}}
+=
+\left(
+\frac{2}{17},
+\frac{4}{17},
+\frac{11}{34},
+\frac{11}{34}
+\right).
+\]
+
+Численно:
+\[
+\hat\theta^{\text{MAP}}
+\approx
+(0.1176,\ 0.2353,\ 0.3235,\ 0.3235).
+\]
+
+\subsubsection*{4) Предсказательная вероятность следующего броска}
+
+Для модели с априором Дирихле предсказательная вероятность следующего исхода равна
+\[
+P(x_{\text{new}}=k\mid D)=\frac{\alpha_k+N_k}{\sum_{j=1}^4 \alpha_j + N}.
+\]
+
+Сначала найдём знаменатель:
+\[
+\sum_{j=1}^4 \alpha_j = 2+2+2+2=8,
+\qquad
+\sum_{j=1}^4 \alpha_j + N = 8+30=38.
+\]
+
+Тогда
+\[
+P(x_{\text{new}}=1\mid D)=\frac{2+3}{38}=\frac{5}{38},
+\]
+\[
+P(x_{\text{new}}=2\mid D)=\frac{2+7}{38}=\frac{9}{38},
+\]
+\[
+P(x_{\text{new}}=3\mid D)=\frac{2+10}{38}=\frac{12}{38},
+\]
+\[
+P(x_{\text{new}}=4\mid D)=\frac{2+10}{38}=\frac{12}{38}.
+\]
+
+Следовательно,
+\[
+P(x_{\text{new}}=k\mid D)
+=
+\left(
+\frac{5}{38},
+\frac{9}{38},
+\frac{12}{38},
+\frac{12}{38}
+\right).
+\]
+
+Численно:
+\[
+P(x_{\text{new}}=k\mid D)
+\approx
+(0.1316,\ 0.2368,\ 0.3158,\ 0.3158).
+\]
+
+\subsubsection*{5) Сравнение результатов}
+
+Сравним полученные векторы:
+\[
+\hat\theta^{\text{MLE}}
+\approx
+(0.1,\ 0.2333,\ 0.3333,\ 0.3333),
+\]
+\[
+\hat\theta^{\text{MAP}}
+\approx
+(0.1176,\ 0.2353,\ 0.3235,\ 0.3235),
+\]
+\[
+P(x_{\text{new}}=k\mid D)
+\approx
+(0.1316,\ 0.2368,\ 0.3158,\ 0.3158).
+\]
+
+Видно, что все три результата близки, но не совпадают точно.
+
+MLE использует только наблюдаемые данные, поэтому равна относительным частотам исходов.
+
+MAP-оценка уже учитывает априорное распределение $\mathrm{Dir}(2,2,2,2)$,
+поэтому слегка сглаживает MLE-оценку в сторону симметричного априора.
+
+Предсказательная вероятность также учитывает априор,
+причём она совпадает с апостериорным средним:
+\[
+\mathbb{E}[\theta_k\mid D]=\frac{\alpha_k+N_k}{\sum_j \alpha_j + N}.
+\]
+Поэтому предсказательная вероятность тоже оказывается сглаженной по сравнению с MLE.
+
+Так как число наблюдений $N=30$ уже достаточно велико,
+влияние априора не очень сильное, поэтому все три вектора получаются близкими.
+При дальнейшем увеличении числа наблюдений различия между ними будут уменьшаться.
+
+\end{document}
+
