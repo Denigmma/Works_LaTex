@@ -4,7 +4,7 @@
 \usepackage{geometry}
 %\geometry{left=1in,right=1in,top=1in,bottom=1in}
 %\geometry{left=1.4cm,right=1.4cm,top=1cm,bottom=1cm}
-\geometry{left=1.4cm,right=1.4cm,top=0.7cm,bottom=0.7cm}
+\geometry{left=1.4cm,right=1.4cm,top=0.5cm,bottom=0.5cm}
 
 \usepackage[colorlinks=true, linkcolor=blue, urlcolor=blue, citecolor=blue]{hyperref}
 \usepackage{graphicx}
@@ -28,8 +28,8 @@
 \titleformat{\section}{\bfseries\large}{\thesection}{1cm}{}
 \titleformat{\subsection}{\bfseries\large}{\thesubsection}{1cm}{}
 
-\titlespacing{\section}{0pt}{0.45em}{0.35em} % расстояние до и после заголовка секции
-\setlength{\parskip}{0.45em}                 % между абзацами
+\titlespacing*{\section}{0pt}{0.1em}{0.1em} % расстояние до и после заголовка секции
+\setlength{\parskip}{0.40em}% между абзацами
 
 \setlength{\parindent}{0pt}
 \setlist{nosep}
@@ -51,18 +51,30 @@
     \faGithub~ \href{https://github.com/Denigmma}{GitHub (Denigmma)}
 \end{minipage}
 
-\vspace{0.2em}
+%\vspace{0.2em}
 
 
 \section*{\textbf{О себе:}}
 \hrule
-NLP-инженер, специализируюсь на LLM и системах интеллектуальной обработки текста: RAG, AI assistants, LLM agents. Есть опыт проектирования решения полного цикла, разработка инфраструктуры и вывод в продакшн.
+NLP-инженер, специализируюсь на LLM и системах интеллектуальной обработки текста: RAG, AI assistants, LLM (multi)-agents system. Есть опыт проектирования решения полного цикла, разработка инфраструктуры и вывод в продакшн.
+
+\section*{Опыт}
+\hrule
+% \vspace{0.3em}
+\smallskip
+\textbf{СберБанк}
+\begin{itemize}
+    \item 09.2025 - 02.2026 (6 месяцев) - Практикант Data Science в команде R\&D LLM\\ Деятельность: \textbf{Бенчмарк промт-инъекций для LLM в банковском домене}\\ \href{https://github.com/Denigmma/Benchmark_prompt_injection}{GitHub Benchmark}
+    Генеративная разметка корпуса промпт-инъекций, бенчмаркинг - "LLM-as-a-judge" и дообучение модифицированной головы BERT на задачу billing score. Работа с LLM API, бд SQLite.
+    \item 02.2025 - 07.2025 (6 месяцев) - Практикант Data Science в команде внешней разработки\\ Деятельность: \textbf{Автоматизированная система парсинга данных на основе LLM}\\ \href{https://github.com/Denigmma/Automated_LLM_data_parsing_system}{GitHub Automated LLM data parsing system}
+    LLM-система парсинга веб-данных по запросу и кэшированием (SQLite, ChromaDB/SBERT). Работал с prompt-engineering, внедрил auto few-shot систему и семантический поиск для извлечения данных из кэша. + Проект портировался под агентное решение.
+\end{itemize}
 
 \section*{Навыки}
 \hrule
-\vspace{0.3em}
+% \vspace{0.3em}
 \begin{itemize}
-    \item \textbf{NLP-LLM}: RAG pipelines, LLM agents, semantic search-methods; Prompt Engineering; LangChain/LangGraph, HF Transformers; LLM API integration (GigaChat, GPT, Mistral, Qwen).
+    \item \textbf{NLP-LLM}: RAG pipelines, (multi)-agents, semantic search-methods; Prompt Engineering; LangChain/LangGraph, HF Transformers; LLM API integration (GigaChat, GPT, Mistral, Qwen).
     \item \textbf{ML}: classical ML, neural networks, time series analysis, model evaluation, feature engineering, A/B testing; (PyTorch, TensorFlow)
     \item \textbf{Data Engineering}: data processing and analytics (Pandas, Polars, NumPy); SQL/DBs (PostgreSQL, SQLite); vector DBs and indexing (ChromaDB, FAISS, BM25).
     \item \textbf{MLOps}: FastAPI (ASGI), Docker, CI/CD, deployment (incl. HF Spaces), Git.
@@ -72,14 +84,14 @@ NLP-инженер, специализируюсь на LLM и системах 
 
 \section*{Образование}
 \hrule
-\vspace{0.3em}
+% \vspace{0.3em}
 \begin{itemize}
-    \item \textbf{СПБГУ}, Математико-механический факультет, направление "Искусственный интеллект и наука о данных". 2023–2027 (3 курс)
+    \item \textbf{СПБГУ}, МехМат, направление "Искусственный интеллект и наука о данных". 2023–2027 (3 курс)
 \end{itemize}
 
 \section*{Олимпиады}
 \hrule
-\vspace{0.3em}
+ % \vspace{0.3em}
 \begin{itemize}
     \item \textbf{\href{https://yandex.ru/profi/?etext=}{«Я профессионал»}} (Yandex), трек «Искусственный интеллект» - \textbf{призер} 2024-2025 \href{https://github.com/Denigmma/Practice_LogBook/blob/main/Yandex/Я%20профессионал%20(olimp)/2024-2025/Нормативные%20документы%20и%20диплом/Диплом%20призера%20VIII%20сезона%20ЯП%20ИИ.pdf}{certificate}
     \item \textbf{\href{https://psrs.spbu.ru/}{«PSRS»}} (SPBU), трек «Вычислительные технологии» - \textbf{победитель} 2024-2025 \href{https://github.com/Denigmma/Practice_LogBook/blob/main/SPBU%20olympics%20Petropolitan%20Science%20(Re)Search/2024-2025/Diploma%20winner%2024-25.pdf}{certificate}
@@ -88,31 +100,33 @@ NLP-инженер, специализируюсь на LLM и системах 
 
 \section*{Научная деятельность}
 \hrule
-\vspace{0.3em}
+ % \vspace{0.3em}
 \begin{itemize}
-    \item Выступал на \textbf{LVI Международной научной конференции} Control Processes and Stability (CPS25), в Санкт-Петербурге 7 – 11 апреля 2025 года. \\
-    \textbf{Тематика:} «Использование рекуррентных нейронных сетей в аппроксимации дифференциальных уравнений». Статья опубликовалась в сборнике трудов конференции \href{https://www.elibrary.ru/item.asp?id=82486855}{Elibrary}
-    \item Публикация статьи в журнале «Государственная служба» на тему «Prompt injection», включена в ВАК \href{https://pa-journal.igsu.ru/journal/11778/}{library}
+%    \item \textbf{LVI Международная научная конференция} Control Processes and Stability (CPS25), в Санкт-Петербурге 7 – 11 апреля 2025 года. \\
+%    \textbf{Тематика:} «Использование рекуррентных нейронных сетей в аппроксимации дифференциальных уравнений». Статья опубликовалась в сборнике трудов конференции, включена в РИНЦ \href{https://www.elibrary.ru/item.asp?id=82486855}{Elibrary}
+    \item \href{https://www.elibrary.ru/item.asp?id=82486855}{Elibrary} \textbf{LVI Международная научная конференция} Control Processes and Stability (CPS25)\\
+    \textbf{Тематика:} «RNN in differential equations». Статья РИНЦ в сборнике трудов конференции
+    \item \href{https://pa-journal.igsu.ru/journal/11778/}{Library} Публикация ВАК в журнале «Государственная служба» на тему «Prompt injection»
 \end{itemize}
 
 
 \section*{Проектная деятельность}
 \hrule
-\vspace{0.3em}
+% \vspace{0.3em}
 \begin{itemize}
+\item \textbf{Агентная система генерации корпоративной документации} \href{https://github.com/Denigmma/agent_doc_system}{GitHub agent doc system}\\
+LLM-агент, иерархический RAG (section $\rightarrow$ chunk $\rightarrow$ parent page) + LLM rerank, индекс по нормативно-технической базе (ГОСТ, СТО), нейро веб-поиск с rerank и MMR (на базе SerpAPI). Веб-интерфейс на FastAPI+JS в чатовом формате, хранение чатов и поддержка итеративного редактирования.
 
-\item \textbf{Автоматизированная система парсинга данных на основе LLM --- ПАО "Сбербанк России"} \href{https://github.com/Denigmma/Automated_LLM_data_parsing_system}{GitHub Automated LLM data parsing system}\\
-Реализовал LLM-систему парсинга веб-данных по запросу и кэшированием (SQLite, ChromaDB/SBERT). Работал с Mistral AI, занимался prompt-engineering, внедрил auto few-shot систему и семантический поиск для извлечения данных из кэша. + Проект портировался под агентное решение.
+\item \textbf{Хакатон Сбер x Просто x Итмо 2026} \href{https://github.com/Denigmma/Hackathon_MultiAgent_system}{GitHub Hackathon MultiAgent system}\\
+Мультиагентный ассистент химика-органика для планирования синтеза с RAG по методичкам и учебникам, нейро веб-поиск с rerank и MMR. Веб-интерфейс в чатовом формате с хранением контекста
 
-\item \textbf{Хакатон SpbTechRun 2024 - 3 место} \href{https://github.com/Denigmma/Hackathon_SPBTechRun_ILiveHereBot}{GitHub (Hackathon SPBTechRun ILiveHereBot)} \\
-Разработал LLM-чатбота «Я Здесь Живу» на базе GigaChat для ответов жителям Санкт-Петербурга: RAG-система на LangChain с локальной векторной БД, парсинг открытых городских API, prompt-tuning; Бек: интеграция через Telegram Bot API, развёртывание на FastAPI + Docker.
+\item \textbf{Хакатон SpbTechRun 2024 - 3 место} \href{https://github.com/Denigmma/Hackathon_SPBTechRun_ILiveHereBot}{GitHub (Hackathon SPBTechRun ILiveHereBot} \\
+LLM-чатбот «Я Здесь Живу» на базе GigaChat LangChain  для ответов жителям Санкт-Петербурга: RAG-система с локальной векторной БД, парсинг открытых городских API, prompt-tuning; Бекенд: интеграция через Telegram Bot API, развёртывание на FastAPI + Docker.
 
-\item \textbf{Бенчмарк промт-инъекций для LLM в банковском домене (совместно с ПАО "Сбербанк России" R\&D LLM)} \href{https://github.com/Denigmma/Benchmark_prompt_injection}{GitHub Benchmark prompt injection}\\ Генеративная разметка корпуса промпт-инъекций, системы валидации данных, бенчмаркинг - "LLM-as-a-judge" и дообучение модифицированной головы BERT на задачу billing score. Работа с LLM API, система батчирования, работы с бд SQLite.
-
-\item \textbf{Прогнозирование отказов оборудования в нефтегазовой промышленности} \\
-\href{https://github.com/Denigmma/Gazprom_AI_analyzer_equipment_failure}{Gazprom AI analyzer equipment failure}.\\
+\item \textbf{Прогнозирование отказов оборудования в нефтегазовой промышленности}
+\href{https://github.com/Denigmma/Gazprom_AI_analyzer_equipment_failure}{Gazprom AI analyzer}
 \textit{Разработано для финального этапа студенческой олимпиады «Газпром»}\\
-Создал систему прогнозирования и раннего предупреждения аварийных ситуаций на RNN(GRU) по многомерным временным рядам (показаниям с датчиков в реальном времени); AUC 0.97, Recall 0.91, Accuracy 0.91, Precision 0.84.
+Система прогнозирования и раннего предупреждения аварийных ситуаций на RNN(GRU) по многомерным временным рядам (показаниям с датчиков в реальном времени); AUC 0.97, Recall 0.91, Acc 0.91, Prec 0.84.
 Деплой на HF space в gradio приложении, FastAPI с real-time dashboard.
 
 \end{itemize}
