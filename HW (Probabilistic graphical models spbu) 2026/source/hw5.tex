@@ -1,0 +1,244 @@
+% !TeX program = xelatex
+\documentclass[12pt,a4paper]{article}
+
+% Поля
+\usepackage{geometry}
+\geometry{margin=1.5cm}
+
+% Язык + шрифты
+\usepackage{fontspec}
+\setmainfont{Times New Roman}
+\usepackage{polyglossia}
+\setdefaultlanguage{russian}
+
+% Математика
+\usepackage{amsmath,amssymb,mathtools}
+\usepackage{bm}
+
+% Гиперссылки
+\usepackage{hyperref}
+\hypersetup{
+  unicode=true,
+  colorlinks=true,
+  linkcolor=black,
+  urlcolor=blue,
+  citecolor=black,
+  pdftitle={Домашнее задание по предмету Вероятностные графические модели}
+}
+
+\DeclareMathOperator{\Var}{Var}
+\DeclareMathOperator{\Cov}{Cov}
+
+\title{\textbf{Домашнее задание №5\\ по предмету Вероятностные графические модели}}
+\author{Денис Мурадян}
+\date{\today}
+
+\begin{document}
+
+\maketitle
+
+\section*{Задача 1}
+
+\subsection*{Условие}
+
+Рассматривается байесовская сеть:
+\[
+T \to U \leftarrow B,\qquad U \to D,\qquad U \to Q,\qquad D \to Z \leftarrow Q.
+\]
+
+Для пар $(T,B), (T,U), (T,D), (T,Q), (T,Z)$ требуется:
+\begin{enumerate}
+\item определить, существует ли множество $C$, такое что $T \perp_G X \mid C$;
+\item если существует — выписать все минимальные множества $C$;
+\item объяснить через структуры pipe, fork, v-structure.
+\end{enumerate}
+
+\subsection*{Решение}
+
+\subsubsection*{Пара $(T,B)$}
+
+Путь:
+\[
+T \to U \leftarrow B
+\]
+— это \textbf{v-structure}. Он закрыт без условий.
+
+\[
+T \perp_G B.
+\]
+
+Минимальное множество:
+\[
+C = \varnothing.
+\]
+
+\subsubsection*{Пара $(T,U)$}
+
+Есть прямое ребро:
+\[
+T \to U.
+\]
+
+Заблокировать невозможно.
+
+\[
+\text{Такого множества } C \text{ не существует.}
+\]
+
+\subsubsection*{Пара $(T,D)$}
+
+Путь:
+\[
+T \to U \to D
+\]
+— это \textbf{pipe}, блокируется при условии на $U$.
+
+\[
+T \perp_G D \mid \{U\}.
+\]
+
+\subsubsection*{Пара $(T,Q)$}
+
+Аналогично:
+\[
+T \to U \to Q
+\]
+
+\[
+T \perp_G Q \mid \{U\}.
+\]
+
+\subsubsection*{Пара $(T,Z)$}
+
+Есть два пути:
+\[
+T \to U \to D \to Z,\qquad T \to U \to Q \to Z.
+\]
+
+Оба блокируются:
+\begin{itemize}
+\item либо через $U$;
+\item либо через $\{D,Q\}$.
+\end{itemize}
+
+\[
+T \perp_G Z \mid \{U\},\qquad T \perp_G Z \mid \{D,Q\}.
+\]
+
+\subsubsection*{Итог}
+
+\[
+(T,B): \varnothing,
+\quad
+(T,U): \text{нет},
+\quad
+(T,D): \{U\},
+\]
+\[
+(T,Q): \{U\},
+\quad
+(T,Z): \{U\},\{D,Q\}.
+\]
+
+\bigskip
+
+\section*{Задача 2}
+
+\subsection*{Условие}
+
+Все переменные бинарны. Даны вероятности:
+
+\[
+P(T=1)=0.6,\quad P(B=1)=0.4.
+\]
+
+\[
+P(U=1\mid T,B)=
+\begin{cases}
+0.9,& T=1,B=1,\\
+0.7,& T=1,B=0,\\
+0.6,& T=0,B=1,\\
+0.2,& T=0,B=0.
+\end{cases}
+\]
+
+\[
+P(D=1\mid U=1)=0.8,\quad P(D=1\mid U=0)=0.3.
+\]
+
+\[
+P(Q=1\mid U=1)=0.7,\quad P(Q=1\mid U=0)=0.2.
+\]
+
+Найти:
+\[
+P(T=1\mid D=1,Q=1).
+\]
+
+\subsection*{Решение}
+
+По формуле Байеса:
+\[
+P(T=1\mid D=1,Q=1)
+=
+\frac{P(T=1,D=1,Q=1)}{P(D=1,Q=1)}.
+\]
+
+\subsubsection*{Вычисление $P(D=1,Q=1\mid U)$}
+
+\[
+P(D=1,Q=1\mid U=1)=0.8\cdot 0.7=0.56,
+\]
+\[
+P(D=1,Q=1\mid U=0)=0.3\cdot 0.2=0.06.
+\]
+
+\subsubsection*{Числитель}
+
+\paragraph{$T=1$}
+
+\[
+P(D=1,Q=1\mid T=1,B=1)=0.9\cdot 0.56 + 0.1\cdot 0.06=0.51,
+\]
+\[
+P(D=1,Q=1\mid T=1,B=0)=0.7\cdot 0.56 + 0.3\cdot 0.06=0.41.
+\]
+
+\[
+P(D=1,Q=1\mid T=1)=0.4\cdot 0.51 + 0.6\cdot 0.41=0.45.
+\]
+
+\[
+P(T=1,D=1,Q=1)=0.6\cdot 0.45=0.27.
+\]
+
+\paragraph{$T=0$}
+
+\[
+P(D=1,Q=1\mid T=0,B=1)=0.36,\qquad
+P(D=1,Q=1\mid T=0,B=0)=0.16.
+\]
+
+\[
+P(D=1,Q=1\mid T=0)=0.4\cdot 0.36 + 0.6\cdot 0.16=0.24.
+\]
+
+\[
+P(T=0,D=1,Q=1)=0.4\cdot 0.24=0.096.
+\]
+
+\subsubsection*{Знаменатель}
+
+\[
+P(D=1,Q=1)=0.27+0.096=0.366.
+\]
+
+\subsubsection*{Ответ}
+
+\[
+P(T=1\mid D=1,Q=1)=\frac{0.27}{0.366}=\frac{45}{61}\approx 0.738.
+\]
+
+\end{document}
+
+\end{document}

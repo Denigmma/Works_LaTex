@@ -1,0 +1,194 @@
+% !TeX program = xelatex
+\documentclass[12pt,a4paper]{article}
+
+% Поля
+\usepackage{geometry}
+\geometry{margin=1.5cm}
+
+% Язык + шрифты
+\usepackage{fontspec}
+\setmainfont{Times New Roman}
+\usepackage{polyglossia}
+\setdefaultlanguage{russian}
+
+% Математика
+\usepackage{amsmath,amssymb,mathtools}
+\usepackage{bm}
+
+% Гиперссылки
+\usepackage{hyperref}
+\hypersetup{
+  unicode=true,
+  colorlinks=true,
+  linkcolor=black,
+  urlcolor=blue,
+  citecolor=black,
+  pdftitle={Домашнее задание по предмету Вероятностные графические модели}
+}
+
+\DeclareMathOperator{\Var}{Var}
+\DeclareMathOperator{\Cov}{Cov}
+
+\title{\textbf{Домашнее задание №4\\ по предмету Вероятностные графические модели}}
+\author{Денис Мурадян}
+\date{\today}
+
+\begin{document}
+
+\maketitle
+
+\section*{Задача}
+
+Рассматривается байесовская сеть:
+\[
+X_1 \rightarrow X_2 \rightarrow X_3 \rightarrow X_4,
+\]
+где все переменные бинарные.
+
+Дано:
+\[
+P(X_1=1)=0.3,\quad P(X_1=0)=0.7,
+\]
+\[
+P(X_2=1\mid X_1=1)=0.6,\quad P(X_2=1\mid X_1=0)=0.1,
+\]
+\[
+P(X_3=1\mid X_2=1)=0.7,\quad P(X_3=1\mid X_2=0)=0.2,
+\]
+\[
+P(X_4=1\mid X_3=1)=0.8,\quad P(X_4=1\mid X_3=0)=0.1.
+\]
+
+\subsection*{1) Факторизация и совместная вероятность}
+
+Факторизация:
+\[
+P(X_1,X_2,X_3,X_4)
+=
+P(X_1)P(X_2\mid X_1)P(X_3\mid X_2)P(X_4\mid X_3).
+\]
+
+Вычислим:
+\[
+P(X_1=1,X_2=1,X_3=0,X_4=0)
+\]
+\[
+=
+0.3 \cdot 0.6 \cdot (1-0.7) \cdot (1-0.1)
+=
+0.3 \cdot 0.6 \cdot 0.3 \cdot 0.9
+=0.0486.
+\]
+
+\subsection*{2) Условные вероятности}
+
+\paragraph{$P(X_3=1\mid X_1=1)$}
+\[
+0.7\cdot 0.6 + 0.2\cdot 0.4 = 0.5.
+\]
+
+\paragraph{$P(X_3=1\mid X_1=0)$}
+\[
+0.7\cdot 0.1 + 0.2\cdot 0.9 = 0.25.
+\]
+
+\paragraph{$P(X_4=1\mid X_2=1)$}
+\[
+0.8\cdot 0.7 + 0.1\cdot 0.3 = 0.59.
+\]
+
+\paragraph{$P(X_4=1\mid X_2=0)$}
+\[
+0.8\cdot 0.2 + 0.1\cdot 0.8 = 0.24.
+\]
+
+\paragraph{$P(X_4=1\mid X_1=1)$}
+\[
+0.59\cdot 0.6 + 0.24\cdot 0.4 = 0.45.
+\]
+
+\paragraph{$P(X_4=1\mid X_1=0)$}
+\[
+0.59\cdot 0.1 + 0.24\cdot 0.9 = 0.275.
+\]
+
+\paragraph{Вывод}
+
+\[
+0.45 > 0.275,
+\]
+следовательно, значение $X_1$ влияет на вероятность события $X_4=1$.
+
+\subsection*{3) Байесовский вывод}
+
+\[
+P(X_1=1\mid X_4=1)
+=
+\frac{P(X_4=1\mid X_1=1)P(X_1=1)}{P(X_4=1)}.
+\]
+
+\[
+P(X_4=1)
+=
+0.45\cdot 0.3 + 0.275\cdot 0.7
+=
+0.3275.
+\]
+
+\[
+P(X_1=1\mid X_4=1)
+=
+\frac{0.45\cdot 0.3}{0.3275}
+\approx 0.4122.
+\]
+
+\subsection*{4) Условная независимость при известном $X_3$}
+
+\[
+P(X_4=1\mid X_3=1,X_1=1)=P(X_4=1\mid X_3=1)=0.8,
+\]
+\[
+P(X_4=1\mid X_3=0,X_1=1)=P(X_4=1\mid X_3=0)=0.1.
+\]
+
+Следовательно,
+\[
+X_1 \perp X_4 \mid X_3.
+\]
+
+\subsection*{5) Условная независимость при известном $X_2$}
+
+\[
+P(X_4=1\mid X_2=1,X_1=1)=P(X_4=1\mid X_2=1)=0.59,
+\]
+\[
+P(X_4=1\mid X_2=0,X_1=1)=P(X_4=1\mid X_2=0)=0.24.
+\]
+
+Следовательно,
+\[
+X_4 \perp X_1 \mid X_2.
+\]
+
+\subsection*{6) Наиболее вероятное значение $X_4$}
+
+\[
+P(X_4=1\mid X_1=1)=0.45,\quad P(X_4=0\mid X_1=1)=0.55,
+\]
+\[
+\Rightarrow \arg\max = 0.
+\]
+
+\[
+P(X_4=1\mid X_1=0)=0.275,\quad P(X_4=0\mid X_1=0)=0.725,
+\]
+\[
+\Rightarrow \arg\max = 0.
+\]
+
+\paragraph{Вывод}
+
+В обоих случаях наиболее вероятно $X_4=0$, однако при $X_1=1$
+вероятность остаться дома значительно выше.
+
+\end{document}

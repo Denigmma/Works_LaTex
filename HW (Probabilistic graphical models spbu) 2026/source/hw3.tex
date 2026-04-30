@@ -1,0 +1,179 @@
+% !TeX program = xelatex
+\documentclass[12pt,a4paper]{article}
+
+% Поля
+\usepackage{geometry}
+\geometry{margin=1.5cm}
+
+% Язык + шрифты (XeLaTeX)
+\usepackage{fontspec}
+\setmainfont{Times New Roman}
+\usepackage{polyglossia}
+\setdefaultlanguage{russian}
+
+% Математика
+\usepackage{amsmath,amssymb,mathtools}
+\usepackage{bm}
+
+% Таблицы
+\usepackage{booktabs}
+
+% Гиперссылки
+\usepackage{hyperref}
+\hypersetup{
+  unicode=true,
+  colorlinks=true,
+  linkcolor=black,
+  urlcolor=blue,
+  citecolor=black,
+  pdftitle={Домашнее задание №2 по предмету Вероятностные графические модели}
+}
+
+\DeclareMathOperator{\Var}{Var}
+\DeclareMathOperator{\Cov}{Cov}
+
+\title{\textbf{Домашнее задание №3\\ по предмету Вероятностные графические модели}}
+\author{Денис Мурадян}
+\date{\today}
+
+\begin{document}
+
+\maketitle
+
+\section*{Задача 1}
+
+\subsection*{Условие}
+
+Дан словарь слов и набор сообщений (спам и обычные).
+Требуется вычислить параметры наивного байесовского классификатора:
+\[
+\theta_{\text{spam}},\quad
+\theta_{\text{secret}\mid \text{spam}},\quad
+\theta_{\text{secret}\mid \text{non-spam}},\quad
+\theta_{\text{sports}\mid \text{non-spam}},\quad
+\theta_{\text{dollar}\mid \text{spam}}.
+\]
+
+\subsection*{Решение}
+
+Используется бинарная модель признаков:
+\[
+\hat\theta_{jc}=\frac{N_{jc}}{N_c},
+\]
+где $N_{jc}$ — число документов класса $c$, содержащих слово $j$.
+
+\subsubsection*{1) Вероятность класса}
+
+Всего сообщений:
+\[
+N=7,\qquad N_{\text{spam}}=3.
+\]
+
+\[
+\theta_{\text{spam}}=\frac{3}{7}\approx 0.4286.
+\]
+
+\subsubsection*{2) $\theta_{\text{secret}\mid \text{spam}}$}
+
+Слово \texttt{secret} встречается в 2 из 3 спам-сообщений:
+\[
+\theta_{\text{secret}\mid \text{spam}}=\frac{2}{3}\approx 0.6667.
+\]
+
+\subsubsection*{3) $\theta_{\text{secret}\mid \text{non-spam}}$}
+
+Слово \texttt{secret} встречается в 1 из 4 обычных сообщений:
+\[
+\theta_{\text{secret}\mid \text{non-spam}}=\frac{1}{4}=0.25.
+\]
+
+\subsubsection*{4) $\theta_{\text{sports}\mid \text{non-spam}}$}
+
+Слово \texttt{sports} встречается в 2 из 4 обычных сообщений:
+\[
+\theta_{\text{sports}\mid \text{non-spam}}=\frac{2}{4}=\frac{1}{2}=0.5.
+\]
+
+\subsubsection*{5) $\theta_{\text{dollar}\mid \text{spam}}$}
+
+Слово \texttt{dollar} встречается в 1 из 3 спам-сообщений:
+\[
+\theta_{\text{dollar}\mid \text{spam}}=\frac{1}{3}\approx 0.3333.
+\]
+
+\bigskip
+
+\section*{Задача 2}
+
+\subsection*{Условие}
+
+Дана байесовская сеть с переменными $I, D, G, S, L$.
+Требуется:
+
+\begin{enumerate}
+\item Вычислить совместные вероятности
+\[
+P(i^1,d^0,g^1,s^1,l^1), \quad
+P(i^0,d^1,g^3,s^0,l^0)
+\]
+\item Найти $P(s^1)$ и $P(g^1)$
+\item Упростить $P(L \mid G, I, D, S)$
+\end{enumerate}
+
+\subsection*{Решение}
+
+Факторизация совместного распределения:
+\[
+P(I,D,G,S,L)=P(I)\,P(D)\,P(G\mid I,D)\,P(S\mid I)\,P(L\mid G).
+\]
+
+\subsubsection*{1) Совместные вероятности}
+
+\paragraph{$P(i^1,d^0,g^1,s^1,l^1)$}
+
+\[
+P=0.3 \cdot 0.6 \cdot 0.9 \cdot 0.8 \cdot 0.9
+=0.11664.
+\]
+
+\paragraph{$P(i^0,d^1,g^3,s^0,l^0)$}
+
+\[
+P=0.7 \cdot 0.4 \cdot 0.7 \cdot 0.95 \cdot 0.99
+=0.184338.
+\]
+
+\subsubsection*{2) Маргинальные вероятности}
+
+\paragraph{$P(s^1)$}
+
+\[
+P(s^1)=0.05\cdot 0.7 + 0.8\cdot 0.3
+=0.035+0.24=0.275.
+\]
+
+\paragraph{$P(g^1)$}
+
+\[
+P(g^1)=
+0.3\cdot 0.7\cdot 0.6
++0.05\cdot 0.7\cdot 0.4
++0.9\cdot 0.3\cdot 0.6
++0.5\cdot 0.3\cdot 0.4.
+\]
+
+\[
+P(g^1)=0.126+0.014+0.162+0.06=0.362.
+\]
+
+\subsubsection*{3) Условная независимость}
+
+По структуре графа переменная $L$ зависит только от $G$, поэтому:
+\[
+P(L \mid G, I, D, S)=P(L \mid G).
+\]
+
+
+
+\end{document}
+
