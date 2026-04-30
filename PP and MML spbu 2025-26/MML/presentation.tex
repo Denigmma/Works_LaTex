@@ -1,0 +1,49 @@
+\documentclass[aspectratio=1610,12pt]{beamer}
+
+%  Русский язык и шрифты (pdfLaTeX)
+\usepackage[T2A]{fontenc}          % Кириллица (кодировка шрифтов)
+\usepackage[utf8]{inputenc}        % Кодировка исходника UTF-8
+\usepackage[russian]{babel}        % Локализация и переносы
+\usepackage{cmap}                  % Поисковость/копируемость текста в PDF (кириллица)
+
+%  Математика и графика
+\usepackage{amsmath,amssymb,mathtools}
+\usepackage{graphicx}
+\graphicspath{{./}{./figures/}}     % добавь путь к папке с картинками при необходимости
+
+\usepackage{booktabs}
+\usepackage{array}
+
+%  Ссылки
+\usepackage{hyperref}
+\hypersetup{unicode=true}
+
+%  Оформление beamer
+\usetheme{Madrid}                   % при желании: CambridgeUS, Berlin и т.д.
+\usecolortheme{default}
+\usefonttheme{serif}                % шрифт с засечками (как в отчёте)
+\setbeamertemplate{navigation symbols}{}  % убрать нав. кнопки
+\setbeamertemplate{footline}[frame number] % номер слайда внизу справа
+
+\begin{document}
+
+\title[...]{...}
+\author[Мурадян Д. С.]{Мурадян Денис Степанович}
+\institute[СПбГУ, ММФ]{Санкт\mbox{-}Петербургский государственный университет\\
+Математико\mbox{-}механический факультет\\
+Искусственный интеллект и наука о данных\\[0.3em]
+Бакалавриат, 3 курс}
+\date{\number\year}
+
+\titlegraphic{\vspace{-1em}\includegraphics[height=1.2cm]{spbu_logo.png}}
+
+\begin{frame}[plain,noframenumbering]
+  \titlepage
+\end{frame}
+
+\begin{frame}{Слайд 1}
+
+\end{frame}
+
+
+\end{document}
