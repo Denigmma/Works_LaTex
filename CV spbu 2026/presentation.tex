@@ -1,0 +1,900 @@
+\documentclass[aspectratio=1610,12pt]{beamer}
+
+%  Русский язык и шрифты (pdfLaTeX)
+\usepackage[T2A]{fontenc}          % Кириллица (кодировка шрифтов)
+\usepackage[utf8]{inputenc}        % Кодировка исходника UTF-8
+\usepackage[russian]{babel}        % Локализация и переносы
+\usepackage{cmap}                  % Поисковость/копируемость текста в PDF (кириллица)
+
+%  Математика и графика
+\usepackage{amsmath,amssymb,mathtools}
+\usepackage{graphicx}
+\graphicspath{{./}{./figures/}}     % добавь путь к папке с картинками при необходимости
+
+\usepackage{booktabs}
+\usepackage{array}
+
+%  Ссылки
+\usepackage{hyperref}
+\hypersetup{unicode=true}
+
+%  Оформление beamer
+\usetheme{Madrid}                   % при желании: CambridgeUS, Berlin и т.д.
+\usecolortheme{default}
+\usefonttheme{serif}                % шрифт с засечками (как в отчёте)
+\setbeamertemplate{navigation symbols}{}  % убрать нав. кнопки
+\setbeamertemplate{footline}[frame number] % номер слайда внизу справа
+
+\begin{document}
+
+\title[Swin Transformer]{Swin Transformer: иерархический подход с shifted windows}
+\author[Мурадян Д. С.]{Мурадян Денис Степанович}
+\institute[СПбГУ, ММФ]{Санкт\mbox{-}Петербургский государственный университет\\
+Математико\mbox{-}механический факультет\\
+Искусственный интеллект и наука о данных\\[0.3em]
+Бакалавриат, 3 курс}
+\date{\number\year}
+
+\titlegraphic{\vspace{-1em}\includegraphics[height=1.2cm]{spbu_logo.png}}
+
+\begin{frame}[plain,noframenumbering]
+  \titlepage
+\end{frame}
+
+
+% Текст выступления:
+% Сегодня я расскажу об архитектуре Swin Transformer.
+% Это vision Transformer, который был предложен как универсальный backbone для задач компьютерного зрения.
+% Основная идея работы состоит в том, чтобы адаптировать Transformer к изображениям:
+% сделать его иерархическим, локальным и вычислительно эффективным.
+% Центральный механизм, вокруг которого построена архитектура, — это shifted windows, то есть сдвинутые окна внимания.
+
+
+% ===================== SLIDE 1 =====================
+
+\begin{frame}{1. О статье}
+\small
+
+\textbf{Основной источник:}
+
+\vspace{0.3em}
+
+\begin{block}{Swin Transformer: Hierarchical Vision Transformer using Shifted Windows}
+\begin{itemize}
+  \item Авторы: Ze Liu, Yutong Lin, Yue Cao, Han Hu и др.
+  \item Microsoft Research Asia.
+  \item Работа опубликована в 2021 году.
+  \item Получила Marr Prize / Best Paper Award на ICCV 2021.
+\end{itemize}
+\end{block}
+
+\vspace{0.5em}
+
+\textbf{Главная идея статьи:}
+
+\begin{itemize}
+  \item предложить Transformer-архитектуру как универсальный backbone для CV;
+  \item заменить глобальное внимание на локальное внимание внутри окон;
+  \item построить иерархическое представление изображения;
+  \item обеспечить связь между окнами через механизм shifted windows.
+\end{itemize}
+
+\end{frame}
+
+% Текст выступления:
+% Основной источник доклада — статья “Swin Transformer: Hierarchical Vision Transformer using Shifted Windows”.
+% Это работа Microsoft Research Asia, опубликованная в 2021 году.
+% Она получила Marr Prize, то есть Best Paper Award на конференции ICCV 2021.
+% В статье авторы предлагают новую архитектуру vision Transformer, которая должна работать не только для классификации,
+% но и как универсальный backbone для object detection и semantic segmentation.
+% Главный вклад работы — это иерархическая структура и механизм shifted windows,
+% который позволяет считать attention локально, но при этом сохранять обмен информацией между соседними окнами.
+
+
+% ===================== SLIDE 2 =====================
+
+\begin{frame}{2. Почему Transformer в CV — не так просто?}
+\small
+
+\begin{columns}
+\column{0.48\textwidth}
+\textbf{В NLP:}
+\begin{itemize}
+  \item текст уже является последовательностью токенов;
+  \item Transformer работает с embedding-векторами;
+  \item self-attention связывает токены друг с другом.
+\end{itemize}
+
+\column{0.48\textwidth}
+\textbf{В CV:}
+\begin{itemize}
+  \item изображение имеет двумерную структуру;
+  \item объектов может быть много и они разного размера;
+  \item часто нужны предсказания для областей или пикселей.
+\end{itemize}
+\end{columns}
+
+\vspace{1em}
+
+\begin{block}{Ключевые трудности}
+\begin{enumerate}
+  \item Очень много визуальных токенов.
+  \item Global self-attention имеет квадратичную сложность.
+  \item Для detection и segmentation нужны признаки разных масштабов.
+\end{enumerate}
+\end{block}
+
+\end{frame}
+
+% Текст выступления:
+% В NLP Transformer работает с последовательностью токенов: словами, subword-токенами или символами.
+% В компьютерном зрении изображение тоже можно превратить в набор токенов, если нарезать его на патчи.
+% Но у изображений есть особенности.
+% Во-первых, визуальных токенов может быть очень много, особенно если изображение высокого разрешения.
+% Во-вторых, объекты на изображении имеют разные масштабы: маленький объект и большой объект должны обрабатываться одной моделью.
+% В-третьих, в CV часто нужны не только предсказания для изображения целиком, но и плотные предсказания:
+% рамки объектов, маски или классы пикселей.
+% Поэтому прямой перенос Transformer из NLP в CV оказывается ограниченным.
+
+
+% ===================== SLIDE 3 =====================
+
+\begin{frame}{3. ViT как первый шаг}
+\small
+
+\begin{columns}
+\column{0.52\textwidth}
+
+\textbf{Vision Transformer:}
+\begin{enumerate}
+  \item изображение режется на патчи;
+  \item каждый патч превращается в embedding;
+  \item добавляется positional embedding;
+  \item дальше используется обычный Transformer Encoder.
+\end{enumerate}
+
+\vspace{0.5em}
+
+\textbf{Проблемы ViT:}
+\begin{itemize}
+  \item global self-attention:
+  \[
+  O(N^2)
+  \]
+  \item feature map одного масштаба;
+  \item патчи $16 \times 16$ могут быть грубыми для dense prediction.
+\end{itemize}
+
+\column{0.44\textwidth}
+\includegraphics[width=\linewidth]{vit_scheme.png}
+\footnotesize Схема Vision Transformer: image -> patches -> transformer encoder -> class
+\end{columns}
+
+\end{frame}
+
+% Текст выступления:
+% Первым важным шагом в применении Transformer к изображениям был Vision Transformer, или ViT.
+% Его идея достаточно прямолинейная: изображение нарезается на патчи, каждый патч вытягивается в вектор,
+% проецируется в embedding-пространство, после чего к токенам добавляется positional embedding.
+% Далее используется почти обычный Transformer Encoder.
+% Для классификации изображений такой подход оказался успешным.
+% Но для более общих задач CV у него есть проблемы.
+% Первая — global self-attention имеет квадратичную сложность по числу патчей.
+% Вторая — ViT обычно работает с признаками одного масштаба.
+% А для object detection и segmentation нужны признаки разных уровней: от локальных деталей до крупных семантических областей.
+
+
+% ===================== SLIDE 4 =====================
+
+\begin{frame}{4. Главная идея Swin Transformer}
+\small
+
+\begin{center}
+{\normalsize
+\[
+\underline{
+\textbf{Swin} =
+\textbf{Transformer}
++
+\textbf{Hierarchy}
++
+\textbf{Window Attention}
++
+\textbf{Shifted Windows}
+}
+\]
+}
+\end{center}
+
+\vspace{0.8em}
+
+\begin{columns}
+\column{0.32\textwidth}
+\begin{block}{Иерархия}
+Признаки строятся на разных пространственных масштабах, как в CNN.
+\end{block}
+
+\column{0.32\textwidth}
+\begin{block}{Оконное внимание}
+Self-attention считается не по всей картинке, а внутри локальных окон.
+\end{block}
+
+\column{0.32\textwidth}
+\begin{block}{Shifted windows}
+Окна сдвигаются между соседними блоками, чтобы обеспечить связь между ними.
+\end{block}
+\end{columns}
+
+\vspace{0.8em}
+
+\begin{block}{Итоговая цель}
+Сделать Transformer эффективным backbone для классификации, детекции и сегментации.
+\end{block}
+
+\end{frame}
+
+% Текст выступления:
+% Swin Transformer можно понимать как Transformer, адаптированный к природе изображений.
+% Авторы добавляют в него три ключевых свойства.
+% Первое — иерархия: модель строит признаки разных масштабов, как это делают сверточные сети.
+% Второе — оконное внимание: self-attention считается только внутри локальных окон, что резко уменьшает вычислительную сложность.
+% Третье — shifted windows: окна в соседних блоках сдвигаются, поэтому информация может переходить между окнами.
+% В результате получается не просто классификатор, а backbone, который можно подключать к разным задачам CV.
+
+
+% ===================== SLIDE 5 =====================
+
+\begin{frame}{5. Общая архитектура Swin Transformer}
+\small
+
+\begin{center}
+\includegraphics[width=0.95\linewidth]{swin_architecture.png}
+\footnotesize Общая схема архитектуры Swin Transformer из статьи:\\ Patch Partition -> Linear Embedding -> Stage 1-4
+\end{center}
+
+\vspace{0.3em}
+
+\begin{block}{Пример для входа $224 \times 224 \times 3$ и Swin-T}
+\[
+224 \times 224 \times 3
+\rightarrow
+56 \times 56 \times 96
+\rightarrow
+28 \times 28 \times 192
+\rightarrow
+14 \times 14 \times 384
+\rightarrow
+7 \times 7 \times 768
+\]
+\end{block}
+
+\end{frame}
+
+% Текст выступления:
+% Теперь посмотрим на архитектуру целиком.
+% На вход поступает RGB-изображение размера H на W.
+% Сначала оно режется на непересекающиеся патчи 4 на 4.
+% Каждый такой патч содержит 4 умножить на 4 умножить на 3, то есть 48 чисел.
+% Затем этот вектор линейно проецируется в размерность C.
+% Для Swin-T размерность C равна 96.
+% Если входное изображение имеет размер 224 на 224, то после разбиения на патчи получается сетка 56 на 56 токенов.
+% Далее идут четыре стадии.
+% Между стадиями используется Patch Merging: пространственное разрешение уменьшается,
+% а число каналов увеличивается.
+% Поэтому получаются feature maps разных масштабов: 56 на 56, 28 на 28, 14 на 14 и 7 на 7.
+
+
+% ===================== SLIDE 6 =====================
+
+\begin{frame}{6. Patch Merging: как строится иерархия}
+\small
+
+\begin{columns}
+\column{0.48\textwidth}
+
+\textbf{Идея Patch Merging:}
+
+\[
+2 \times 2 \text{ соседних токена}
+\]
+
+\[
+C + C + C + C = 4C
+\]
+
+\[
+4C \xrightarrow{\text{Linear}} 2C
+\]
+
+\vspace{0.7em}
+
+\begin{block}{Преобразование}
+\[
+H' \times W' \times C
+\rightarrow
+\frac{H'}{2} \times \frac{W'}{2} \times 2C
+\]
+\end{block}
+
+\column{0.48\textwidth}
+
+\textbf{Что это даёт:}
+
+\begin{itemize}
+  \item число токенов уменьшается в 4 раза;
+  \item число каналов увеличивается в 2 раза;
+  \item глубокие стадии видят более крупные области изображения;
+  \item появляется multi-scale representation.
+\end{itemize}
+
+\end{columns}
+
+\end{frame}
+
+% Текст выступления:
+% Patch Merging — это механизм, который делает Swin Transformer иерархическим.
+% Он берёт четыре соседних токена в области 2 на 2 и конкатенирует их признаки.
+% Если у каждого токена было C каналов, после конкатенации получается 4C.
+% Затем применяется линейный слой, который переводит размерность 4C в 2C.
+% В результате высота и ширина feature map уменьшаются в два раза,
+% число токенов уменьшается в четыре раза, а число каналов увеличивается.
+% Это похоже на то, как в CNN постепенно уменьшается пространственное разрешение
+% и растёт число каналов.
+% Благодаря этому Swin получает признаки разных масштабов, что особенно важно для детекции и сегментации.
+
+
+% ===================== SLIDE 7 =====================
+
+\begin{frame}{7. Почему global self-attention дорогой?}
+\small
+
+Пусть feature map имеет размер $h \times w$, а число каналов равно $C$.
+
+\[
+N = hw
+\]
+
+\vspace{0.4em}
+
+\begin{block}{Сложность обычного Multi-Head Self-Attention}
+\[
+\Omega(\text{MSA}) =
+4hwC^2 + 2(hw)^2C
+\]
+\end{block}
+
+\vspace{0.5em}
+
+\begin{itemize}
+  \item $4hwC^2$ — линейные проекции $Q$, $K$, $V$ и выходная проекция;
+  \item $2(hw)^2C$ — вычисление attention-матрицы и применение её к $V$;
+  \item главный проблемный член:
+  \[
+  (hw)^2
+  \]
+\end{itemize}
+
+\end{frame}
+
+% Текст выступления:
+% Теперь перейдём к главной вычислительной проблеме.
+% Пусть feature map имеет размер h на w.
+% Тогда число токенов равно h умножить на w.
+% В обычном self-attention каждый токен взаимодействует с каждым другим токеном,
+% поэтому возникает квадратичная сложность по числу токенов.
+% В формуле из статьи сложность обычного MSA состоит из двух частей.
+% Первая часть связана с линейными проекциями Q, K, V и выходной проекцией.
+% Вторая часть связана с вычислением attention-матрицы и применением её к V.
+% Именно второй член содержит квадрат числа токенов.
+% Для изображений высокого разрешения это становится слишком дорого.
+
+
+% ===================== SLIDE 8 =====================
+
+\begin{frame}{8. Window Multi-Head Self-Attention}
+\small
+
+\begin{columns}
+\column{0.48\textwidth}
+
+\textbf{Решение:}
+
+\begin{itemize}
+  \item делим feature map на окна;
+  \item размер окна: $M \times M$;
+  \item attention считается только внутри окна;
+  \item по умолчанию в статье $M = 7$.
+\end{itemize}
+
+\vspace{0.5em}
+
+\[
+M^2 = 49 \text{ токенов в одном окне}
+\]
+
+\column{0.48\textwidth}
+
+\begin{block}{Сложность W-MSA}
+\[
+\Omega(\text{W-MSA}) =
+4hwC^2 + 2M^2hwC
+\]
+\end{block}
+
+\vspace{0.5em}
+
+\[
+\text{Global MSA: } O((hw)^2)
+\]
+
+\[
+\text{Window MSA: } O(M^2hw)
+\]
+
+\end{columns}
+
+\end{frame}
+
+% Текст выступления:
+% Чтобы уменьшить стоимость attention, Swin Transformer считает его не по всей картинке,
+% а внутри локальных окон.
+% Feature map делится на непересекающиеся окна размера M на M.
+% В статье по умолчанию используется размер окна 7 на 7,
+% то есть внутри одного окна находится 49 токенов.
+% Теперь каждый токен взаимодействует только с токенами из своего окна,
+% а не со всеми токенами изображения.
+% При фиксированном M сложность становится линейной по h умножить на w.
+% Это ключевое отличие Swin от обычного ViT:
+% модель сохраняет механизм self-attention, но делает его локальным и намного более дешёвым.
+
+
+% ===================== SLIDE 9 =====================
+
+\begin{frame}{9. Проблема локальных окон}
+\small
+
+\begin{columns}
+\column{0.45\textwidth}
+
+\textbf{Что даёт W-MSA:}
+\begin{itemize}
+  \item меньше вычислений;
+  \item хорошая локальная обработка;
+  \item удобная батчевая реализация.
+\end{itemize}
+
+\vspace{0.7em}
+
+\textbf{Но появляется проблема:}
+\begin{block}{Окна изолированы}
+Токены из разных окон не взаимодействуют напрямую.
+\end{block}
+
+\column{0.50\textwidth}
+\includegraphics[width=0.5\linewidth]{window_problem.png}\\
+\footnotesize Иллюстрация: объект пересекает границу между окнами
+\end{columns}
+
+\vspace{0.8em}
+
+\begin{center}
+\textbf{Нужно сохранить локальность, но добавить связь между окнами.}
+\end{center}
+
+\end{frame}
+
+% Текст выступления:
+% Но если мы просто считаем attention внутри фиксированных окон, появляется новая проблема.
+% Окна становятся изолированными.
+% Токен внутри одного окна не может напрямую взаимодействовать с токеном из соседнего окна.
+% Для изображений это плохо.
+% Например, объект может находиться на границе двух окон:
+% часть объекта попала в одно окно, часть — в другое.
+% Если окна не обмениваются информацией, модели сложнее собрать объект целиком.
+% Поэтому window attention решает вычислительную проблему,
+% но создаёт новую архитектурную проблему: недостаток связей между окнами.
+
+
+% ===================== SLIDE 10 =====================
+
+\begin{frame}{10. Shifted Windows}
+\small
+
+\begin{columns}
+\column{0.50\textwidth}
+
+\begin{block}{Идея}
+Чередовать два типа блоков:
+\[
+\text{W-MSA} \rightarrow \text{SW-MSA}
+\]
+\end{block}
+
+\vspace{0.6em}
+
+\textbf{Сдвиг окна:}
+\[
+\left(
+\left\lfloor \frac{M}{2} \right\rfloor,
+\left\lfloor \frac{M}{2} \right\rfloor
+\right)
+\]
+
+\vspace{0.5em}
+
+Для $M = 7$:
+\[
+(3,3)
+\]
+
+\column{0.46\textwidth}
+\includegraphics[width=\linewidth]{shifted_windows.png}\\
+\footnotesize Схема shifted windows из статьи:\\ regular windows -> shifted windows
+\end{columns}
+
+\vspace{0.8em}
+
+\begin{center}
+\textbf{Токены из разных старых окон попадают в одно новое окно.}
+\end{center}
+
+\end{frame}
+
+% Текст выступления:
+% Для решения этой проблемы авторы предлагают механизм shifted windows.
+% Блоки Swin идут парами.
+% В первом блоке используется обычное оконное внимание, W-MSA.
+% Во втором блоке разбиение на окна сдвигается, и используется SW-MSA.
+% Сдвиг выполняется примерно на половину размера окна:
+% floor от M делённого на 2 по вертикали и горизонтали.
+% Если M равно 7, то сдвиг равен 3 токенам.
+% В результате токены, которые раньше находились в разных окнах,
+% после сдвига могут оказаться в одном новом окне.
+% Так появляется обмен информацией между соседними окнами,
+% но при этом модель не возвращается к дорогому global attention.
+
+
+% ===================== SLIDE 11 =====================
+
+\begin{frame}{11. Swin Transformer Block}
+\scriptsize
+
+\begin{columns}
+\column{0.48\textwidth}
+
+\begin{block}{Структура блока:}
+\begin{itemize}
+  \item LayerNorm перед attention;
+  \item W-MSA или SW-MSA;
+  \item residual connection;
+  \item LayerNorm перед MLP;
+  \item MLP с GELU;
+  \item residual connection.
+\end{itemize}
+\end{block}
+
+\vspace{0.4em}
+\textbf{Два последовательных блока:}
+\[
+\hat{z}^{l} =
+\text{W-MSA}(\text{LN}(z^{l-1})) + z^{l-1}
+\]
+
+\[
+z^{l} =
+\text{MLP}(\text{LN}(\hat{z}^{l})) + \hat{z}^{l}
+\]
+
+\[
+\hat{z}^{l+1} =
+\text{SW-MSA}(\text{LN}(z^{l})) + z^{l}
+\]
+
+\[
+z^{l+1} =
+\text{MLP}(\text{LN}(\hat{z}^{l+1})) + \hat{z}^{l+1}
+\]
+
+
+\column{0.48\textwidth}
+\vspace{0.4em}
+\includegraphics[width=0.9\linewidth]{swin_blocks.png}\\
+\footnotesize Схема двух последовательных Swin Transformer Blocks
+\end{columns}
+
+\end{frame}
+
+% Текст выступления:
+% Теперь посмотрим, как это устроено внутри Swin Transformer Block.
+% По структуре блок очень похож на обычный Transformer Encoder.
+% Сначала применяется LayerNorm, затем attention, затем residual connection.
+% После этого снова LayerNorm, MLP и residual connection.
+% Отличие состоит в том, что attention чередуется.
+% В одном блоке используется W-MSA, то есть attention внутри обычных окон.
+% В следующем блоке используется SW-MSA, то есть attention внутри сдвинутых окон.
+% Благодаря такой паре блоков модель сначала обрабатывает локальные области,
+% а затем связывает соседние окна между собой.
+
+
+% ===================== SLIDE 12 =====================
+
+\begin{frame}{12. Эффективная реализация SW-MSA}
+\small
+
+\begin{columns}
+\column{0.4\textwidth}
+
+\textbf{Наивная проблема:}
+
+\begin{itemize}
+  \item после сдвига появляются неполные окна;
+  \item число окон может увеличиться;
+  \item вычисления становятся дороже.
+\end{itemize}
+
+\vspace{0.5em}
+
+\textbf{Решение авторов:}
+
+\begin{enumerate}
+  \item cyclic shift feature map;
+  \item обычное разбиение на окна;
+  \item masked self-attention;
+  \item reverse cyclic shift.
+\end{enumerate}
+
+\column{0.48\textwidth}
+\includegraphics[width=\linewidth]{cyclic_shift_mask.png}\\
+\footnotesize Схема cyclic shift и masked MSA
+\end{columns}
+
+\end{frame}
+
+% Текст выступления:
+% У shifted windows есть важная техническая тонкость.
+% Если реализовать сдвиг окон наивно, по краям появятся неполные окна.
+% Тогда количество окон увеличится, и вычисления станут дороже.
+% Авторы решают это через cyclic shift.
+% Feature map циклически сдвигается, затем снова делится на обычное число окон.
+% После attention выполняется обратный cyclic shift.
+% Но после циклического сдвига в одном окне могут оказаться токены,
+% которые в исходной картинке не были соседями.
+% Поэтому используется attention mask.
+% Маска запрещает таким токенам взаимодействовать.
+% Таким образом, shifted windows реализуются эффективно и без лишнего увеличения числа окон.
+
+
+% ===================== SLIDE 13 =====================
+
+\begin{frame}{13. Relative Position Bias}
+\small
+
+\textbf{Обычный self-attention:}
+
+\[
+\text{Attention}(Q,K,V)
+=
+\text{Softmax}
+\left(
+\frac{QK^T}{\sqrt{d}}
+\right)V
+\]
+
+\vspace{0.4em}
+
+\textbf{Self-attention в Swin Transformer:}
+
+\[
+\text{Attention}(Q,K,V)
+=
+\text{Softmax}
+\left(
+\frac{QK^T}{\sqrt{d}} + B
+\right)V
+\]
+
+\vspace{0.4em}
+
+\begin{columns}
+\column{0.48\textwidth}
+\begin{itemize}
+  \item $B$ — обучаемый relative position bias;
+  \item добавляется к attention logits;
+  \item кодирует относительное положение токенов внутри окна.
+\end{itemize}
+
+\column{0.48\textwidth}
+
+\textbf{Размерность bias:}
+\[
+B \in \mathbb{R}^{M^2 \times M^2}
+\]
+\[
+\hat{B} \in \mathbb{R}^{(2M-1) \times (2M-1)}
+\]
+Для $M=7$:
+\[
+13 \times 13 = 169
+\]
+\end{columns}
+
+\end{frame}
+
+% Текст выступления:
+% Теперь разберём позиционную информацию.
+% В обычном Transformer attention зависит от произведения Q на K.
+% В Swin Transformer к этому произведению перед softmax добавляется обучаемая матрица B.
+% Это relative position bias.
+% В отличие от absolute positional embedding, который добавляется к самому токену,
+% relative position bias добавляется прямо к attention logits.
+% Он говорит модели, как два токена расположены относительно друг друга внутри окна:
+% один может быть выше, ниже, слева, справа или по диагонали.
+% Полная матрица B могла бы иметь размер M квадрат на M квадрат,
+% но фактически авторы параметризуют её компактнее — через таблицу относительных смещений
+% размера 2M минус 1 на 2M минус 1.
+% Для окна 7 на 7 это 13 на 13, то есть 169 возможных относительных позиций.
+% Такой подход лучше подходит для изображений, потому что в CV важна локальная геометрия.
+
+
+% ===================== SLIDE 14 =====================
+
+\begin{frame}{14. Данные, метрики и результаты}
+\scriptsize
+
+\begin{table}
+\centering
+\begin{tabular}{p{2.5cm}p{2.3cm}p{2.3cm}p{3.8cm}p{1.4cm}}
+\toprule
+\textbf{Задача} & \textbf{Датасет / метрика} & \textbf{Swin Transformer} & \textbf{Сравнение из статьи} & \textbf{Прирост} \\
+\midrule
+Classification
+& ImageNet-1K, Top-1 Acc.
+& Swin-L: 87.3\%
+& ViT-L/16: 85.2\%, R-152x4: 85.4\%
+& +1.9 п.п. \\
+
+Object Detection
+& COCO, box AP
+& Swin-L: 58.7
+& Copy-paste: 56.0, DetectoRS: 55.7
+& +2.7 AP \\
+
+Instance Segmentation
+& COCO, mask AP
+& Swin-L: 51.1
+& DetectoRS: 48.5, Copy-paste: 47.4
+& +2.6 AP \\
+
+Semantic Segmentation
+& ADE20K, mIoU
+& Swin-L: 53.5
+& SETR: 50.3, UperNet R-101: 44.9
+& +3.2 mIoU \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\vspace{0.5em}
+
+\begin{itemize}
+  \item \textbf{Top-1 Accuracy} — доля изображений, где верный класс стоит на первом месте.
+  \item \textbf{AP} — качество детекции рамок или масок объектов.
+  \item \textbf{mIoU} — качество пиксельной сегментации.
+\end{itemize}
+
+\vspace{0.3em}
+
+\begin{center}
+\textbf{Главный результат:} Swin показывает сильное качество не только в классификации, но и в dense prediction задачах.
+\end{center}
+
+\end{frame}
+
+% Текст выступления:
+% Авторы проверяют Swin Transformer на трёх основных типах задач.
+% Для классификации используется ImageNet-1K и метрика Top-1 Accuracy.
+% Для object detection и instance segmentation используется датасет COCO,
+% а качество измеряется через box AP и mask AP.
+% Для semantic segmentation используется ADE20K и метрика mIoU.
+% Лучшие результаты из статьи показывают, что Swin-L достигает 87.3 процента Top-1 accuracy на ImageNet,
+% 58.7 box AP и 51.1 mask AP на COCO,
+% а также 53.5 mIoU на ADE20K.
+% Важно, что Swin хорошо работает не только на классификации,
+% но и на dense prediction задачах.
+% Это подтверждает, что архитектура действительно может выступать универсальным backbone для компьютерного зрения.
+
+
+% ===================== SLIDE 15 =====================
+
+\begin{frame}{15. Ablation Study: что дало прирост?}
+\small
+
+\begin{table}
+\centering
+\begin{tabular}{>{\raggedright\arraybackslash}p{4.2cm}
+                >{\raggedright\arraybackslash}p{6.2cm}}
+\toprule
+\textbf{Компонент} & \textbf{Эффект} \\
+\midrule
+Shifted windows & Улучшают качество на classification, detection и segmentation. \\
+Relative position bias & Работает лучше, чем no position и absolute position embedding. \\
+Cyclic shift + mask & Делают SW-MSA эффективным без роста числа окон. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\vspace{0.8em}
+
+\begin{block}{Пример: влияние shifted windows}
+\[
+80.2 \rightarrow 81.3 \quad \text{Top-1}
+\]
+\[
+47.7 \rightarrow 50.5 \quad \text{box AP}
+\]
+\[
+43.3 \rightarrow 46.1 \quad \text{mIoU}
+\]
+\end{block}
+
+\end{frame}
+
+% Текст выступления:
+% В статье также есть ablation study, то есть авторы проверяют вклад отдельных компонентов.
+% Один из главных выводов — shifted windows действительно нужны.
+% Если убрать сдвиг окон и оставить только обычное window attention,
+% качество падает на всех задачах.
+% Например, Top-1 accuracy на ImageNet увеличивается с 80.2 до 81.3,
+% box AP на COCO — с 47.7 до 50.5,
+% а mIoU на ADE20K — с 43.3 до 46.1.
+% Также авторы показывают, что relative position bias лучше,
+% чем отсутствие позиционной информации или absolute positional embedding.
+% А cyclic shift с маской нужен прежде всего для эффективной реализации shifted windows.
+
+
+% ===================== SLIDE 16 =====================
+
+\begin{frame}{16. Итог}
+\small
+
+\begin{center}
+\Large
+\[
+\text{Swin Transformer}
+=
+\text{Transformer as CV backbone}
+\]
+\end{center}
+
+\vspace{0.8em}
+
+\begin{block}{Главные архитектурные решения}
+\begin{enumerate}
+  \item \textbf{Hierarchical feature maps} — признаки разных масштабов.
+  \item \textbf{Window-based self-attention} — локальное и дешёвое внимание.
+  \item \textbf{Shifted windows} — связь между соседними окнами.
+  \item \textbf{Relative position bias} — учёт локальной геометрии.
+\end{enumerate}
+\end{block}
+
+\vspace{0.7em}
+
+\begin{center}
+\textbf{Главный вывод:}\\
+Swin Transformer адаптирует Transformer к природе изображений:
+локальность, иерархия и эффективное внимание.
+\end{center}
+
+\end{frame}
+
+% Текст выступления:
+% Главный вклад Swin Transformer в том, что он не просто применяет Transformer к изображению,
+% а адаптирует его под особенности компьютерного зрения.
+% Изображения требуют локальности, потому что соседние области обычно связаны.
+% Они требуют иерархии, потому что объекты бывают разных размеров.
+% И они требуют эффективного attention, потому что число визуальных токенов может быть большим.
+% Swin решает эти задачи через иерархические feature maps, window attention, shifted windows и relative position bias.
+% Поэтому архитектура стала важным шагом от Transformer для классификации изображений
+% к Transformer как универсальному backbone для разных задач компьютерного зрения.
+
+\end{document}
