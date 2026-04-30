@@ -1,0 +1,207 @@
+% !TeX program = xelatex
+\documentclass[12pt,a4paper]{article}
+
+% Поля
+\usepackage{geometry}
+\geometry{margin=1.5cm}
+
+% Язык + шрифты (XeLaTeX)
+\usepackage{fontspec}
+\setmainfont{Times New Roman}
+\usepackage{polyglossia}
+\setdefaultlanguage{russian}
+
+% Математика
+\usepackage{amsmath,amssymb,mathtools}
+\usepackage{bm}
+
+% Таблицы
+\usepackage{booktabs}
+
+% Гиперссылки
+\usepackage{hyperref}
+\hypersetup{
+  unicode=true,
+  colorlinks=true,
+  linkcolor=black,
+  urlcolor=blue,
+  citecolor=black,
+  pdftitle={Домашнее задание по предмету Байесовские методы}
+}
+
+% Операторы
+\DeclareMathOperator{\Var}{Var}
+\DeclareMathOperator{\Cov}{Cov}
+\DeclareMathOperator{\Med}{Med}
+\DeclareMathOperator{\Mode}{Mode}
+\DeclareMathOperator{\E}{\mathbb{E}}
+
+\title{\textbf{Домашнее задание №5\\ по предмету Байесовские методы}}
+\author{Денис Мурадян}
+\date{\today}
+
+\begin{document}
+
+\maketitle
+
+\section*{Задача}
+
+\subsection*{Условие}
+
+Доказать оценку для сигмоиды:
+\[
+\sigma(x) \ge
+\sigma(\eta)\exp\left(\frac{x-\eta}{2}\right)
+\exp\left(
+-\frac{1}{4\eta}\tanh\frac{\eta}{2}(x^2-\eta^2)
+\right).
+\]
+
+\subsection*{Решение}
+
+Введём обозначение
+\[
+\lambda(\eta)=\frac{1}{4\eta}\tanh\frac{\eta}{2}.
+\]
+
+Требуется доказать:
+\[
+\sigma(x)\ge
+\sigma(\eta)\exp\left(
+\frac{x-\eta}{2}-\lambda(\eta)(x^2-\eta^2)
+\right).
+\]
+
+\subsubsection*{1) Вспомогательная функция}
+
+Рассмотрим функцию
+\[
+f(x)=\log\sigma(x)-\frac{x}{2}.
+\]
+
+Используем представление сигмоиды:
+\[
+\sigma(x)=\frac{1}{1+e^{-x}}
+=
+\frac{e^{x/2}}{e^{x/2}+e^{-x/2}}.
+\]
+
+Тогда
+\[
+f(x)
+=
+-\log\left(e^{x/2}+e^{-x/2}\right)
+=
+-\log\left(2\cosh\frac{x}{2}\right).
+\]
+
+Отсюда видно, что $f(x)$ — чётная функция, следовательно,
+\[
+f(x)=g(x^2)
+\]
+для некоторой функции $g$.
+
+\subsubsection*{2) Вогнутость}
+
+Положим $\xi=x^2$, тогда $g(\xi)=f(\sqrt{\xi})$.
+
+Найдём производные. Сначала:
+\[
+f'(x)=-\frac{1}{2}\tanh\frac{x}{2}.
+\]
+
+Тогда
+\[
+g'(\xi)=\frac{f'(\sqrt{\xi})}{2\sqrt{\xi}}
+=
+-\frac{1}{4\sqrt{\xi}}\tanh\frac{\sqrt{\xi}}{2}.
+\]
+
+Дифференцируя ещё раз, получаем:
+\[
+g''(\xi)
+=
+\frac{\sqrt{\xi}\,\operatorname{sech}^2(\sqrt{\xi}/2)
+-
+2\tanh(\sqrt{\xi}/2)}
+{16\,\xi^{3/2}}.
+\]
+
+Обозначим $u=\frac{\sqrt{\xi}}{2}>0$ и рассмотрим
+\[
+q(u)=\tanh u - u\operatorname{sech}^2 u.
+\]
+
+Тогда
+\[
+q(0)=0,
+\qquad
+q'(u)=2u\operatorname{sech}^2u\tanh u \ge 0.
+\]
+
+Следовательно,
+\[
+q(u)\ge 0
+\quad \Rightarrow \quad
+u\operatorname{sech}^2 u - \tanh u \le 0.
+\]
+
+Отсюда
+\[
+g''(\xi)\le 0,
+\]
+то есть $g$ является вогнутой функцией.
+
+\subsubsection*{3) Касательная к вогнутой функции}
+
+Для вогнутой функции справедливо:
+\[
+g(\xi)\ge g(\eta^2)+g'(\eta^2)(\xi-\eta^2).
+\]
+
+Подставим $\xi=x^2$:
+\[
+f(x)\ge f(\eta)+g'(\eta^2)(x^2-\eta^2).
+\]
+
+Подставляя выражения:
+\[
+f(x)=\log\sigma(x)-\frac{x}{2},
+\quad
+f(\eta)=\log\sigma(\eta)-\frac{\eta}{2},
+\]
+\[
+g'(\eta^2)=-\frac{1}{4\eta}\tanh\frac{\eta}{2},
+\]
+получаем:
+\[
+\log\sigma(x)-\frac{x}{2}
+\ge
+\log\sigma(\eta)-\frac{\eta}{2}
+-
+\frac{1}{4\eta}\tanh\frac{\eta}{2}(x^2-\eta^2).
+\]
+
+Переносим $\frac{x}{2}$:
+\[
+\log\sigma(x)
+\ge
+\log\sigma(\eta)
++
+\frac{x-\eta}{2}
+-
+\frac{1}{4\eta}\tanh\frac{\eta}{2}(x^2-\eta^2).
+\]
+
+Экспоненцируем:
+\[
+\boxed{
+\sigma(x)\ge
+\sigma(\eta)\exp\left(\frac{x-\eta}{2}\right)
+\exp\left(
+-\frac{1}{4\eta}\tanh\frac{\eta}{2}(x^2-\eta^2)
+\right)
+}.
+\]
+
+\end{document}

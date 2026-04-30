@@ -1,0 +1,249 @@
+% !TeX program = xelatex
+\documentclass[12pt,a4paper]{article}
+
+% Поля
+\usepackage{geometry}
+\geometry{margin=1.5cm}
+
+% Язык + шрифты (XeLaTeX)
+\usepackage{fontspec}
+\setmainfont{Times New Roman}
+\usepackage{polyglossia}
+\setdefaultlanguage{russian}
+
+% Математика
+\usepackage{amsmath,amssymb,mathtools}
+\usepackage{bm}
+
+% Таблицы
+\usepackage{booktabs}
+
+% Гиперссылки
+\usepackage{hyperref}
+\hypersetup{
+  unicode=true,
+  colorlinks=true,
+  linkcolor=black,
+  urlcolor=blue,
+  citecolor=black,
+  pdftitle={Домашнее задание по предмету Байесовские методы}
+}
+
+% Операторы
+\DeclareMathOperator{\Var}{Var}
+\DeclareMathOperator{\Cov}{Cov}
+\DeclareMathOperator{\Med}{Med}
+\DeclareMathOperator{\Mode}{Mode}
+\DeclareMathOperator{\E}{\mathbb{E}}
+
+\title{\textbf{Домашнее задание №4\\ по предмету Байесовские методы}}
+\author{Денис Мурадян}
+\date{\today}
+
+\begin{document}
+
+\maketitle
+
+\section*{Задача}
+
+\subsection*{Условие}
+
+Пусть $b$ — фиксированный вектор. Найти:
+\[
+\frac{\partial x^T b}{\partial x}.
+\]
+
+Пусть $M$ — квадратная матрица. Найти:
+\[
+\frac{\partial x^T M x}{\partial x}.
+\]
+
+Для невырожденной матрицы $B$ найти:
+\[
+\frac{\partial \det B}{\partial B}.
+\]
+
+Пусть $x, z$ — векторы, $C$ — матрица согласованного размера. Найти:
+\[
+\frac{\partial x^T C z}{\partial C}.
+\]
+
+Пусть случайный вектор $x \sim \mathcal N(m,S)$ и разбит на части:
+\[
+x=
+\begin{bmatrix}
+x_a\\
+x_b
+\end{bmatrix},
+\quad
+m=
+\begin{bmatrix}
+m_a\\
+m_b
+\end{bmatrix},
+\quad
+S=
+\begin{bmatrix}
+S_{aa} & S_{ab}\\
+S_{ab}^T & S_{bb}
+\end{bmatrix}.
+\]
+
+Также задана матрица точности:
+\[
+K=S^{-1}=
+\begin{bmatrix}
+K_{aa} & K_{ab}\\
+K_{ab}^T & K_{bb}
+\end{bmatrix}.
+\]
+
+Найти условное распределение $p(x_a \mid x_b)$.
+
+\subsection*{Решение}
+
+\subsubsection*{1) Производная $\frac{\partial x^T b}{\partial x}$}
+
+Функция имеет вид линейной формы:
+\[
+x^T b.
+\]
+
+Так как $b$ не зависит от $x$, получаем:
+\[
+\boxed{
+\frac{\partial x^T b}{\partial x}=b
+}.
+\]
+
+\subsubsection*{2) Производная $\frac{\partial x^T M x}{\partial x}$}
+
+Используем стандартную формулу:
+\[
+\frac{\partial x^T A x}{\partial x}=(A^T + A)x.
+\]
+
+Отсюда:
+\[
+\boxed{
+\frac{\partial x^T M x}{\partial x}=(M^T+M)x
+}.
+\]
+
+Если $M$ симметрична:
+\[
+\frac{\partial x^T M x}{\partial x}=2Mx.
+\]
+
+\subsubsection*{3) Производная $\frac{\partial \det B}{\partial B}$}
+
+Используем формулу:
+\[
+\frac{\partial \log \det B}{\partial B}=(B^{-1})^T.
+\]
+
+По правилу цепочки:
+\[
+\frac{\partial \log \det B}{\partial B}
+=
+\frac{1}{\det B}\frac{\partial \det B}{\partial B}.
+\]
+
+Следовательно:
+\[
+\boxed{
+\frac{\partial \det B}{\partial B}
+=
+\det(B)\,(B^{-1})^T
+}.
+\]
+
+\subsubsection*{4) Производная $\frac{\partial x^T C z}{\partial C}$}
+
+Рассмотрим по элементам:
+\[
+x^T C z = \sum_{i,j} x_i C_{ij} z_j.
+\]
+
+Тогда
+\[
+\frac{\partial}{\partial C_{ij}}(x^T C z)=x_i z_j.
+\]
+
+Следовательно:
+\[
+\boxed{
+\frac{\partial x^T C z}{\partial C}=x z^T
+}.
+\]
+
+\subsubsection*{5) Условное распределение $p(x_a \mid x_b)$}
+
+Плотность гауссовского распределения:
+\[
+p(x)\propto \exp\left\{-\frac12 (x-m)^T K (x-m)\right\}.
+\]
+
+Обозначим:
+\[
+\delta_a=x_a-m_a,\quad \delta_b=x_b-m_b.
+\]
+
+Тогда
+\[
+(x-m)^T K (x-m)
+=
+\delta_a^T K_{aa}\delta_a
++
+2\delta_a^T K_{ab}\delta_b
++
+\delta_b^T K_{bb}\delta_b.
+\]
+
+При фиксированном $x_b$ последний член не зависит от $x_a$, поэтому:
+\[
+p(x_a \mid x_b)
+\propto
+\exp\left\{
+-\frac12 \delta_a^T K_{aa}\delta_a
+-\delta_a^T K_{ab}\delta_b
+\right\}.
+\]
+
+Дополняем квадрат:
+\[
+p(x_a \mid x_b)
+\propto
+\exp\left\{
+-\frac12
+(\delta_a + K_{aa}^{-1}K_{ab}\delta_b)^T
+K_{aa}
+(\delta_a + K_{aa}^{-1}K_{ab}\delta_b)
+\right\}.
+\]
+
+Следовательно,
+\[
+\boxed{
+x_a \mid x_b \sim
+\mathcal N\left(
+m_a - K_{aa}^{-1}K_{ab}(x_b-m_b),
+\;
+K_{aa}^{-1}
+\right)
+}.
+\]
+
+Эквивалентная запись через ковариацию:
+\[
+\boxed{
+x_a \mid x_b \sim
+\mathcal N\left(
+m_a + S_{ab}S_{bb}^{-1}(x_b-m_b),
+\;
+S_{aa}-S_{ab}S_{bb}^{-1}S_{ab}^T
+\right)
+}.
+\]
+
+\end{document}

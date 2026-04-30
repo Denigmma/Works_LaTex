@@ -1,0 +1,293 @@
+% !TeX program = xelatex
+\documentclass[12pt,a4paper]{article}
+
+% Поля
+\usepackage{geometry}
+\geometry{margin=1.5cm}
+
+% Язык + шрифты (XeLaTeX)
+\usepackage{fontspec}
+\setmainfont{Times New Roman}
+\usepackage{polyglossia}
+\setdefaultlanguage{russian}
+
+% Математика
+\usepackage{amsmath,amssymb,mathtools}
+\usepackage{bm}
+
+% Таблицы
+\usepackage{booktabs}
+
+% Гиперссылки
+\usepackage{hyperref}
+\hypersetup{
+  unicode=true,
+  colorlinks=true,
+  linkcolor=black,
+  urlcolor=blue,
+  citecolor=black,
+  pdftitle={Домашнее задание по предмету Байесовские методы}
+}
+
+% Операторы
+\DeclareMathOperator{\Var}{Var}
+\DeclareMathOperator{\Cov}{Cov}
+\DeclareMathOperator{\Med}{Med}
+\DeclareMathOperator{\Mode}{Mode}
+\DeclareMathOperator{\E}{\mathbb{E}}
+
+\title{\textbf{Домашнее задание №3\\ по предмету Байесовские методы}}
+\author{Денис Мурадян}
+\date{\today}
+
+\begin{document}
+
+\maketitle
+
+\section*{Задача 1}
+
+\subsection*{Условие}
+
+Рассматривается задача анализа долей брака на $R$ производственных площадках.
+На площадке $r$ проверено $m_r$ изделий, из которых $y_r$ оказались дефектными.
+
+Обозначим через $\phi_r$ вероятность дефекта на $r$-й площадке.
+
+Совместная модель:
+\[
+p(Y,\Phi \mid M,\lambda)
+=
+\prod_{r=1}^R
+p(y_r \mid \phi_r,m_r)\,p(\phi_r \mid \lambda),
+\]
+где
+\[
+p(y_r \mid \phi_r,m_r)
+=
+\binom{m_r}{y_r}\phi_r^{y_r}(1-\phi_r)^{m_r-y_r},
+\]
+\[
+p(\phi_r \mid \lambda)=\mathrm{Beta}(\phi_r \mid u,v).
+\]
+
+Требуется:
+\begin{enumerate}
+\item найти обоснованность модели $p(Y \mid M,\lambda)$;
+\item найти байесовскую оценку $E(\phi_r \mid Y,M,\lambda)$.
+\end{enumerate}
+
+\subsection*{Решение}
+
+\subsubsection*{1) Обоснованность модели}
+
+По определению:
+\[
+p(Y \mid M,\lambda)
+=
+\int p(Y,\Phi \mid M,\lambda)\,d\Phi.
+\]
+
+С учётом факторизации:
+\[
+p(Y \mid M,\lambda)
+=
+\prod_{r=1}^R
+\int_0^1
+p(y_r \mid \phi_r,m_r)\,p(\phi_r \mid \lambda)\,d\phi_r.
+\]
+
+Подставим выражения:
+\[
+p(Y \mid M,\lambda)
+=
+\prod_{r=1}^R
+\int_0^1
+\binom{m_r}{y_r}\phi_r^{y_r}(1-\phi_r)^{m_r-y_r}
+\cdot
+\frac{1}{B(u,v)}\phi_r^{u-1}(1-\phi_r)^{v-1}\,d\phi_r.
+\]
+
+Выносим константы:
+\[
+p(Y \mid M,\lambda)
+=
+\prod_{r=1}^R
+\binom{m_r}{y_r}\frac{1}{B(u,v)}
+\int_0^1
+\phi_r^{y_r+u-1}(1-\phi_r)^{m_r-y_r+v-1}\,d\phi_r.
+\]
+
+Используем определение бета-функции:
+\[
+\int_0^1 \phi^{a-1}(1-\phi)^{b-1}d\phi = B(a,b),
+\]
+
+получаем:
+\[
+\boxed{
+p(Y \mid M,\lambda)
+=
+\prod_{r=1}^R
+\binom{m_r}{y_r}
+\frac{B(y_r+u,\;m_r-y_r+v)}{B(u,v)}
+}.
+\]
+
+\subsubsection*{2) Апостериорное распределение и байесовская оценка}
+
+Рассмотрим один индекс $r$:
+\[
+p(\phi_r \mid Y,M,\lambda)
+\propto
+p(y_r \mid \phi_r,m_r)\,p(\phi_r \mid \lambda).
+\]
+
+Подставим:
+\[
+p(\phi_r \mid Y,M,\lambda)
+\propto
+\phi_r^{y_r}(1-\phi_r)^{m_r-y_r}
+\phi_r^{u-1}(1-\phi_r)^{v-1}.
+\]
+
+Собираем степени:
+\[
+p(\phi_r \mid Y,M,\lambda)
+\propto
+\phi_r^{y_r+u-1}(1-\phi_r)^{m_r-y_r+v-1}.
+\]
+
+Следовательно,
+\[
+\phi_r \mid Y,M,\lambda \sim \mathrm{Beta}(y_r+u,\;m_r-y_r+v).
+\]
+
+Тогда математическое ожидание:
+\[
+\boxed{
+E(\phi_r \mid Y,M,\lambda)
+=
+\frac{y_r+u}{m_r+u+v}
+}.
+\]
+
+\section*{Задача 2}
+
+\subsection*{Условие}
+
+Пусть в серии из $n$ испытаний наблюдается $s$ успехов.
+Обозначим через $\rho$ вероятность успеха.
+
+Совместная модель:
+\[
+p(s,\rho \mid n,\pi,\alpha,\beta)
+=
+p(s \mid n,\rho)\,p(\rho \mid \pi,\alpha,\beta),
+\]
+где
+\[
+p(s \mid n,\rho)
+=
+\binom{n}{s}\rho^s(1-\rho)^{n-s},
+\]
+\[
+p(\rho \mid \pi,\alpha,\beta)
+=
+\sum_{\ell=1}^L \pi_\ell\,\mathrm{Beta}(\rho \mid \alpha_\ell,\beta_\ell).
+\]
+
+Требуется:
+\begin{enumerate}
+\item найти апостериорное распределение $p(\rho \mid s,n,\pi,\alpha,\beta)$;
+\item найти обоснованность $p(s \mid n,\pi,\alpha,\beta)$.
+\end{enumerate}
+
+\subsection*{Решение}
+
+\subsubsection*{1) Апостериорное распределение}
+
+По формуле Байеса:
+\[
+p(\rho \mid s,n,\pi,\alpha,\beta)
+\propto
+p(s \mid n,\rho)\,p(\rho \mid \pi,\alpha,\beta).
+\]
+
+Подставим:
+\[
+p(\rho \mid s,n,\pi,\alpha,\beta)
+\propto
+\rho^s(1-\rho)^{n-s}
+\sum_{\ell=1}^L \pi_\ell\,\mathrm{Beta}(\rho \mid \alpha_\ell,\beta_\ell).
+\]
+
+Для каждой компоненты:
+\[
+\rho^s(1-\rho)^{n-s}\mathrm{Beta}(\rho \mid \alpha_\ell,\beta_\ell)
+\propto
+\mathrm{Beta}(\rho \mid \alpha_\ell+s,\;\beta_\ell+n-s).
+\]
+
+Следовательно, апостериорное распределение — смесь:
+\[
+\boxed{
+p(\rho \mid s,n,\pi,\alpha,\beta)
+=
+\sum_{\ell=1}^L \tilde{\pi}_\ell
+\,\mathrm{Beta}(\rho \mid \alpha_\ell+s,\beta_\ell+n-s)
+},
+\]
+
+где веса:
+\[
+\boxed{
+\tilde{\pi}_\ell
+=
+\frac{
+\pi_\ell \dfrac{B(\alpha_\ell+s,\beta_\ell+n-s)}{B(\alpha_\ell,\beta_\ell)}
+}{
+\sum_{j=1}^L
+\pi_j \dfrac{B(\alpha_j+s,\beta_j+n-s)}{B(\alpha_j,\beta_j)}
+}
+}.
+\]
+
+\subsubsection*{2) Обоснованность модели}
+
+По определению:
+\[
+p(s \mid n,\pi,\alpha,\beta)
+=
+\int_0^1 p(s \mid n,\rho)p(\rho \mid \pi,\alpha,\beta)\,d\rho.
+\]
+
+Подставим смесь:
+\[
+p(s \mid n,\pi,\alpha,\beta)
+=
+\binom{n}{s}
+\sum_{\ell=1}^L
+\pi_\ell
+\int_0^1
+\rho^s(1-\rho)^{n-s}
+\mathrm{Beta}(\rho \mid \alpha_\ell,\beta_\ell)\,d\rho.
+\]
+
+Интеграл равен:
+\[
+\frac{B(\alpha_\ell+s,\beta_\ell+n-s)}{B(\alpha_\ell,\beta_\ell)}.
+\]
+
+Следовательно,
+\[
+\boxed{
+p(s \mid n,\pi,\alpha,\beta)
+=
+\binom{n}{s}
+\sum_{\ell=1}^L
+\pi_\ell
+\frac{B(\alpha_\ell+s,\beta_\ell+n-s)}{B(\alpha_\ell,\beta_\ell)}
+}.
+\]
+
+\end{document}
