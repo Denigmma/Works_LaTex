@@ -1,0 +1,209 @@
+% !TeX program = xelatex
+\documentclass[12pt,a4paper]{article}
+
+% Поля
+\usepackage{geometry}
+\geometry{margin=1.5cm}
+
+% Язык + шрифты (XeLaTeX)
+\usepackage{fontspec}
+\setmainfont{Times New Roman}
+\usepackage{polyglossia}
+\setdefaultlanguage{russian}
+
+% Математика
+\usepackage{amsmath,amssymb,mathtools}
+\usepackage{bm}
+
+% Таблицы
+\usepackage{booktabs}
+
+% Гиперссылки
+\usepackage{hyperref}
+\hypersetup{
+  unicode=true,
+  colorlinks=true,
+  linkcolor=black,
+  urlcolor=blue,
+  citecolor=black,
+  pdftitle={}
+}
+
+% Операторы
+\DeclareMathOperator{\Var}{Var}
+\DeclareMathOperator{\Cov}{Cov}
+\DeclareMathOperator{\Med}{Med}
+\DeclareMathOperator{\Mode}{Mode}
+\DeclareMathOperator{\E}{\mathbb{E}}
+
+\title{\textbf{Доказательство (ost упражение на 5)}}
+\author{Денис Мурадян}
+\date{\today}
+
+\begin{document}
+
+\maketitle
+
+\section*{Доказательство того, что \(Cy^1 \le Cy^0\)}
+
+После перестройки плана имеем
+\[
+y^1 = y^0 + \Theta z^0,\qquad \Theta>0.
+\]
+
+Тогда
+\[
+Cy^1 = C(y^0+\Theta z^0)=Cy^0+\Theta Cz^0.
+\]
+
+Поэтому для доказательства неравенства
+\[
+Cy^1 \le Cy^0
+\]
+достаточно показать, что
+\[
+Cz^0\le 0.
+\]
+
+По построению вектора \(z^0\):
+\[
+z^0_{\lambda\beta}=
+\begin{cases}
+1, & \text{если дуга }(\lambda,\beta)\text{ отмечена знаком ``+''},\\[4pt]
+-1, & \text{если дуга }(\lambda,\beta)\text{ отмечена знаком ``-''},\\[4pt]
+0, & \text{если дуга }(\lambda,\beta)\text{ не входит в цикл.}
+\end{cases}
+\]
+
+Следовательно,
+\[
+Cz^0
+=
+\sum_{(\lambda,\beta)\in \text{цикл }(+)} c_{\lambda\beta}
+-
+\sum_{(\lambda,\beta)\in \text{цикл }(-)} c_{\lambda\beta}.
+\]
+
+Пусть \((\lambda_0,\beta_0)\) --- небазисная дуга, ставим ей ставится знак ``+''. Тогда:
+\[
+Cz^0
+=
+1\cdot c_{\lambda_0\beta_0}
++
+\sum_{(+)\text{ базисные}} c_{\lambda\beta}
+-
+\sum_{(-)\text{ базисные}} c_{\lambda\beta}.
+\]
+
+Для всех базисных дуг выполняется равенство
+\[
+u_\beta-u_\lambda=c_{\lambda\beta}.
+\]
+Поэтому
+\[
+Cz^0
+=
+c_{\lambda_0\beta_0}
++
+\sum_{(+)\text{ базисные}} (u_\beta-u_\lambda)
+-
+\sum_{(-)\text{ базисные}} (u_\beta-u_\lambda).
+\]
+
+
+
+
+Рассмотрим цикл, который возникает после добавления небазисной дуги
+\((\lambda_0,\beta_0)\) в базис. Обозначим его вершины по порядку обхода так:
+\[
+\lambda_0,\ \beta_0,\ v_1,\ v_2,\ \dots,\ v_k,\ \lambda_0.
+\]
+При этом знаки на дугах цикла расставлены попеременно: \(+\), \(-\), \(+\), \(-\), \dots,
+причём дуге \((\lambda_0,\beta_0)\) поставлен знак ``+''.
+
+Тогда сумма по базисным дугам цикла имеет вид
+\[
+\sum_{(+)\text{ базисные}} (u_\beta-u_\lambda)
+-
+\sum_{(-)\text{ базисные}} (u_\beta-u_\lambda).
+\]
+Если выписать её последовательно вдоль цикла, то получим
+\[
+(u_{v_1}-u_{\beta_0})
+-(u_{v_1}-u_{v_2})
++(u_{v_3}-u_{v_2})
+-\dots
++(u_{\lambda_0}-u_{v_k}).
+\]
+Эквивалентно это можно сгруппировать так:
+\[
+-u_{\beta_0}
++\cancel{u_{v_1}}-\cancel{u_{v_1}}
++\cancel{u_{v_2}}-\cancel{u_{v_2}}
++\dots
++\cancel{u_{v_k}}-\cancel{u_{v_k}}
++u_{\lambda_0}.
+\]
+Все потенциалы промежуточных вершин \(v_1,\dots,v_k\) входят дважды с
+противоположными знаками, поэтому сокращаются. В результате остаётся только
+\[
+u_{\lambda_0}-u_{\beta_0}
+=
+-\bigl(u_{\beta_0}-u_{\lambda_0}\bigr).
+\]
+Следовательно,
+\[
+\sum_{(+)\text{ базисные}} (u_\beta-u_\lambda)
+-
+\sum_{(-)\text{ базисные}} (u_\beta-u_\lambda)
+=
+-\bigl(u_{\beta_0}-u_{\lambda_0}\bigr).
+\]
+
+
+
+%Так как дуги образуют цикл, все внутренние потенциалы сокращаются, и получаем
+%\[
+%\sum_{(+)\text{ базисные}} (u_\beta-u_\lambda)
+%-
+%\sum_{(-)\text{ базисные}} (u_\beta-u_\lambda)
+%=
+%-\bigl(u_{\beta_0}-u_{\lambda_0}\bigr).
+%\]
+
+Отсюда
+\[
+Cz^0
+=
+c_{\lambda_0\beta_0}-(u_{\beta_0}-u_{\lambda_0}).
+\]
+
+Входящая дуга выбирается из условия нарушения двойственной допустимости:
+\[
+u_{\beta_0}-u_{\lambda_0}>c_{\lambda_0\beta_0}.
+\]
+
+Следовательно,
+\[
+c_{\lambda_0\beta_0}-(u_{\beta_0}-u_{\lambda_0})<0,
+\]
+то есть
+\[
+Cz^0<0.
+\]
+
+Тогда, поскольку \(\Theta>0\),
+\[
+Cy^1=Cy^0+\Theta Cz^0<Cy^0.
+\]
+
+Значит,
+\[
+Cy^1\le Cy^0.
+\]
+
+Что и требовалось доказать.
+
+\end{document}
+
+
