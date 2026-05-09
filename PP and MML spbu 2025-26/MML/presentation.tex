@@ -1,33 +1,98 @@
 \documentclass[aspectratio=1610,12pt]{beamer}
 
 %  Русский язык и шрифты (pdfLaTeX)
-\usepackage[T2A]{fontenc}          % Кириллица (кодировка шрифтов)
-\usepackage[utf8]{inputenc}        % Кодировка исходника UTF-8
-\usepackage[russian]{babel}        % Локализация и переносы
-\usepackage{cmap}                  % Поисковость/копируемость текста в PDF (кириллица)
+\usepackage[T2A]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[russian]{babel}
+\usepackage{cmap}
 
 %  Математика и графика
 \usepackage{amsmath,amssymb,mathtools}
 \usepackage{graphicx}
-\graphicspath{{./}{./figures/}}     % добавь путь к папке с картинками при необходимости
+\graphicspath{{./}{./figures/}}
 
 \usepackage{booktabs}
 \usepackage{array}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit,calc}
 
 %  Ссылки
 \usepackage{hyperref}
 \hypersetup{unicode=true}
 
 %  Оформление beamer
-\usetheme{Madrid}                   % при желании: CambridgeUS, Berlin и т.д.
+\usetheme{Madrid}
 \usecolortheme{default}
-\usefonttheme{serif}                % шрифт с засечками (как в отчёте)
-\setbeamertemplate{navigation symbols}{}  % убрать нав. кнопки
-\setbeamertemplate{footline}[frame number] % номер слайда внизу справа
+\usefonttheme{serif}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{footline}[frame number]
 
-\begin{document}
+% Немного уменьшаем заголовки слайдов, чтобы длинные названия не переносились.
+\setbeamerfont{frametitle}{size=\large}
+\setbeamersize{text margin left=0.75cm, text margin right=0.75cm}
 
-\title[...]{...}
+% Заметки докладчика скрыты в обычной версии PDF.
+% Чтобы вывести заметки, можно заменить на:
+% \setbeameroption{show notes}
+\setbeameroption{hide notes}
+
+% Удобные колонки для таблиц
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+
+% TikZ стили
+\tikzset{
+  box/.style={
+    draw,
+    rounded corners,
+    align=center,
+    minimum height=0.68cm,
+    fill=blue!6,
+    font=\small
+  },
+  boxs/.style={
+    draw,
+    rounded corners,
+    align=center,
+    minimum height=0.55cm,
+    fill=blue!6,
+    font=\scriptsize
+  },
+  proc/.style={
+    draw,
+    rounded corners,
+    align=center,
+    minimum height=0.68cm,
+    fill=green!8,
+    font=\small
+  },
+  procs/.style={
+    draw,
+    rounded corners,
+    align=center,
+    minimum height=0.55cm,
+    fill=green!8,
+    font=\scriptsize
+  },
+  mem/.style={
+    draw,
+    rounded corners,
+    align=center,
+    minimum height=0.68cm,
+    fill=orange!12,
+    font=\small
+  },
+  mems/.style={
+    draw,
+    rounded corners,
+    align=center,
+    minimum height=0.55cm,
+    fill=orange!12,
+    font=\scriptsize
+  },
+  arr/.style={-{Latex[length=2mm]}, thick}
+}
+
+\title[Ускорение LLM-инференса]{Ускорение LLM-инференса: continuous batching, KV-cache, PagedAttention и планирование запросов}
 \author[Мурадян Д. С.]{Мурадян Денис Степанович}
 \institute[СПбГУ, ММФ]{Санкт\mbox{-}Петербургский государственный университет\\
 Математико\mbox{-}механический факультет\\
@@ -37,13 +102,705 @@
 
 \titlegraphic{\vspace{-1em}\includegraphics[height=1.2cm]{spbu_logo.png}}
 
+\begin{document}
+
 \begin{frame}[plain,noframenumbering]
   \titlepage
+
+  \note{
+  Сегодня я буду говорить не про обучение больших языковых моделей, а про их инференс, то есть про то, как уже обученная модель отвечает пользователям. На первый взгляд может показаться, что инференс — это просто один запуск модели. Но в реальных сервисах всё сложнее: запросов много, они приходят одновременно, имеют разную длину, а GPU-память ограничена. Поэтому вокруг модели строится целая система: с батчингом, кэшем, планировщиком и управлением памятью.
+  }
 \end{frame}
 
-\begin{frame}{Слайд 1}
+%------------------------------------------------
 
+\begin{frame}{1. LLM как сервис: в чём задача?}
+\small
+
+\begin{columns}[T,totalwidth=\textwidth]
+\begin{column}{0.54\textwidth}
+\vspace{1.1em}
+
+\begin{center}
+\begin{tikzpicture}[scale=0.88, transform shape]
+\node[boxs, minimum width=1.95cm] (u1) at (0,1.45) {Пользователь 1};
+\node[boxs, minimum width=1.95cm] (u2) at (0,0) {Пользователь 2};
+\node[boxs, minimum width=1.95cm] (u3) at (0,-1.45) {Пользователь 3};
+
+\node[procs, minimum width=1.45cm] (queue) at (2.55,0) {Очередь\\запросов};
+\node[procs, minimum width=1.20cm] (llm) at (4.25,0) {LLM\\service};
+\node[boxs, minimum width=1.20cm] (out) at (5.85,0) {Ответы};
+
+\draw[arr] (u1.east) -- (queue.west);
+\draw[arr] (u2.east) -- (queue.west);
+\draw[arr] (u3.east) -- (queue.west);
+\draw[arr] (queue.east) -- (llm.west);
+\draw[arr] (llm.east) -- (out.west);
+\end{tikzpicture}
+\end{center}
+\end{column}
+
+\begin{column}{0.42\textwidth}
+\vspace{0.4em}
+\textbf{Нужно одновременно:}
+\begin{itemize}
+  \item уменьшать задержку ответа;
+  \item увеличивать throughput;
+  \item эффективно загружать GPU;
+  \item экономить GPU-память;
+  \item поддерживать потоковую генерацию.
+\end{itemize}
+\end{column}
+\end{columns}
+
+\vspace{0.4em}
+
+% # Иллюстрация: много пользователей отправляют запросы в один LLM-сервис
+% \includegraphics[width=\linewidth]{.png}
+
+\note{
+В реальности большая языковая модель обычно работает не как отдельная программа для одного пользователя, а как сервис. Одновременно приходят разные запросы: короткие вопросы, длинные документы, задачи на суммаризацию, генерацию кода и так далее. Поэтому задача инференса — это не только получить следующий токен, но и правильно организовать поток запросов. Нам важно, чтобы пользователь получал ответ быстро, чтобы GPU не простаивал, и чтобы память не заканчивалась при большом числе активных запросов.
+}
 \end{frame}
 
+%------------------------------------------------
+
+\begin{frame}{2. Главная сложность: авторегрессионная генерация}
+\small
+
+\begin{center}
+\begin{tikzpicture}[node distance=0.55cm]
+\node[box, minimum width=2.2cm] (prompt) {prompt};
+\node[box, right=of prompt] (t1) {$y_1$};
+\node[box, right=of t1] (t2) {$y_2$};
+\node[box, right=of t2] (t3) {$y_3$};
+\node[box, right=of t3] (t4) {$\ldots$};
+
+\draw[arr] (prompt) -- (t1);
+\draw[arr] (t1) -- (t2);
+\draw[arr] (t2) -- (t3);
+\draw[arr] (t3) -- (t4);
+\end{tikzpicture}
+\end{center}
+
+\vspace{0.5em}
+
+\begin{block}{Ключевое ограничение}
+Следующий токен зависит от уже известного контекста:
+\[
+p(y_t \mid x, y_1,\ldots,y_{t-1})
+\]
+\end{block}
+
+\begin{itemize}
+  \item Нельзя заранее независимо посчитать все будущие токены.
+  \item Но параллелизм можно искать на других уровнях системы.
+\end{itemize}
+
+\note{
+Главное ограничение LLM состоит в том, что генерация обычно авторегрессионная. Модель не выдаёт весь ответ сразу, а генерирует его токен за токеном. Чтобы предсказать следующий токен, ей нужен prompt и уже сгенерированные предыдущие токены. Поэтому полностью распараллелить один ответ вдоль времени нельзя: мы не можем посчитать десятый токен, пока не знаем первые девять. Но это не означает, что параллелизма нет вообще. Просто он появляется не там, где мы сначала ожидаем: не между будущими токенами одного ответа, а между запросами, внутри attention, в кэше и в планировании вычислений.
+}
+\end{frame}
+
+%------------------------------------------------
+
+\begin{frame}{3. Как текст попадает в модель}
+\small
+
+\begin{center}
+\begin{tikzpicture}[scale=0.90, transform shape]
+\node[boxs, minimum width=1.45cm] (text) at (0,0) {Текст};
+\node[boxs, minimum width=1.55cm] (tokens) at (2.0,0) {Токены};
+\node[boxs, minimum width=1.75cm] (ids) at (4.15,0) {\texttt{input\_ids}};
+\node[boxs, minimum width=1.85cm] (emb) at (6.45,0) {Embeddings};
+\node[procs, minimum width=2.05cm] (model) at (8.95,0) {Decoder-only\\Transformer};
+
+\draw[arr] (text) -- (tokens);
+\draw[arr] (tokens) -- (ids);
+\draw[arr] (ids) -- (emb);
+\draw[arr] (emb) -- (model);
+\end{tikzpicture}
+\end{center}
+
+\vspace{0.8em}
+
+\begin{columns}[T,totalwidth=\textwidth]
+\begin{column}{0.47\textwidth}
+\textbf{Токенизация:}
+\[
+\text{``continuous batching''}
+\rightarrow [t_1,t_2,t_3]
+\]
+\[
+[t_1,t_2,t_3]
+\rightarrow [5312,918,47382]
+\]
+\end{column}
+
+\begin{column}{0.47\textwidth}
+\textbf{Embedding lookup:}
+\[
+5312 \mapsto E_{5312},
+\qquad
+E_{5312}\in\mathbb{R}^{d_{\text{model}}}
+\]
+\[
+E \in \mathbb{R}^{|\mathcal{V}|\times d_{\text{model}}}
+\]
+\end{column}
+\end{columns}
+
+\note{
+Перед тем как говорить про prefill и decode, важно понять, что модель вообще получает на вход. LLM не работает с текстом напрямую. Сначала текст разбивается токенизатором на токены, затем каждый токен заменяется на числовой идентификатор из словаря. Но идентификатор — это ещё не вектор смысла, это просто номер. Поэтому дальше используется embedding layer: по номеру токена выбирается соответствующая строка из матрицы эмбеддингов. В итоге текст превращается в последовательность векторов, которую уже можно подавать в decoder-only Transformer.
+}
+\end{frame}
+
+%------------------------------------------------
+
+\begin{frame}{4. Decoder-only Transformer и causal attention}
+\small
+
+\begin{columns}[T,totalwidth=\textwidth]
+\begin{column}{0.36\textwidth}
+\vspace{0.3em}
+\begin{center}
+\begin{tikzpicture}[node distance=0.55cm]
+\node[box, minimum width=1.9cm] (emb) {Embeddings};
+\node[proc, below=of emb, minimum width=2.2cm] (attn) {Masked\\Self-Attention};
+\node[proc, below=of attn, minimum width=1.2cm] (mlp) {MLP};
+\node[box, below=of mlp, minimum width=1.35cm] (logits) {Logits};
+
+\draw[arr] (emb) -- (attn);
+\draw[arr] (attn) -- (mlp);
+\draw[arr] (mlp) -- (logits);
+\end{tikzpicture}
+\end{center}
+\end{column}
+
+\begin{column}{0.61\textwidth}
+\textbf{Self-attention:}
+\[
+Q=HW_Q,\qquad K=HW_K,\qquad V=HW_V
+\]
+\[
+\operatorname{Attn}(Q,K,V)=
+\operatorname{softmax}\left(\frac{QK^\top}{\sqrt{d}}\right)V
+\]
+
+\vspace{0.2em}
+
+\textbf{Causal mask:}
+\[
+\begin{array}{c|cccc}
+ & t_1 & t_2 & t_3 & t_4\\ \hline
+t_1 & \checkmark &  &  &  \\
+t_2 & \checkmark & \checkmark &  &  \\
+t_3 & \checkmark & \checkmark & \checkmark &  \\
+t_4 & \checkmark & \checkmark & \checkmark & \checkmark
+\end{array}
+\]
+\end{column}
+\end{columns}
+
+\note{
+Большинство современных GPT-подобных моделей имеют decoder-only архитектуру. Это значит, что отдельного encoder у них нет: есть стек decoder-блоков, которые работают с одной последовательностью токенов и предсказывают следующий токен. Главный механизм внутри блока — masked self-attention. Для каждого скрытого состояния считаются Q, K и V, затем через произведение QK определяется, на какие прошлые токены нужно обратить внимание. Causal mask запрещает токену смотреть в будущее: первая позиция видит только себя, вторая — себя и первую, и так далее. Именно это делает генерацию авторегрессионной.
+}
+\end{frame}
+
+%------------------------------------------------
+
+\begin{frame}{5. Две фазы инференса: prefill и decode}
+\small
+
+\begin{table}
+\centering
+\begin{tabular}{L{2.1cm}L{4.1cm}L{4.6cm}}
+\toprule
+\textbf{Фаза} & \textbf{Что делает} & \textbf{Особенность} \\
+\midrule
+\textbf{Prefill} &
+Обрабатывает весь входной prompt &
+Prompt уже известен целиком, можно считать большие матрицы \\
+\midrule
+\textbf{Decode} &
+Генерирует новые токены ответа &
+Будущие токены неизвестны, генерация идёт последовательно \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\vspace{0.7em}
+
+\begin{center}
+\begin{tikzpicture}[scale=0.86, transform shape]
+\node[boxs, minimum width=1.75cm] (prompt) at (0,0) {Prompt\\tokens};
+\node[procs, minimum width=1.35cm] (prefill) at (2.15,0) {Prefill};
+\node[mems, minimum width=1.45cm] (cache) at (4.10,0) {KV-cache};
+\node[procs, minimum width=1.35cm] (decode) at (6.05,0) {Decode};
+\node[boxs, minimum width=1.35cm] (answer) at (7.95,0) {Answer};
+
+\draw[arr] (prompt.east) -- (prefill.west);
+\draw[arr] (prefill.east) -- (cache.west);
+\draw[arr] (cache.east) -- (decode.west);
+\draw[arr] (decode.east) -- (answer.west);
+\end{tikzpicture}
+\end{center}
+
+\note{
+Инференс удобно разделять на две фазы: prefill и decode. На prefill-фазе модель читает входной prompt. Все токены prompt уже известны, поэтому их можно обработать одним большим forward pass. На decode-фазе начинается генерация ответа. Здесь ситуация другая: будущие токены неизвестны, поэтому модель вынуждена генерировать их последовательно. Это разделение очень важно, потому что prefill и decode по-разному нагружают GPU и по-разному планируются в inference-системе.
+}
+\end{frame}
+
+%------------------------------------------------
+
+\begin{frame}{6. Prefill: где появляется параллелизм}
+\small
+
+\begin{center}
+\begin{tikzpicture}[node distance=0.7cm]
+\node[box, minimum width=6.8cm] (tokens) {$[t_1,\ t_2,\ t_3,\ \ldots,\ t_S]$};
+\node[proc, below=of tokens, minimum width=5.6cm] (forward) {Один forward pass с causal mask};
+\node[mem, below left=0.70cm and 0.4cm of forward, minimum width=3.0cm] (kv) {KV-cache prompt};
+\node[box, below right=0.70cm and 0.4cm of forward, minimum width=3.0cm] (logits) {Logits первого токена};
+
+\draw[arr] (tokens) -- (forward);
+\draw[arr] (forward) -- (kv);
+\draw[arr] (forward) -- (logits);
+\end{tikzpicture}
+\end{center}
+
+\vspace{0.4em}
+
+\textbf{Что параллелится в prefill:}
+\begin{itemize}
+  \item позиции уже известного prompt;
+  \item attention heads;
+  \item элементы batch;
+  \item матричные операции на GPU.
+\end{itemize}
+
+\note{
+На prefill-фазе возникает важный момент: хотя модель causal, весь входной prompt уже известен. Поэтому модель не обязана обрабатывать его токен за токеном. Она может выполнить один большой forward pass по всей последовательности. Causal mask всё равно гарантирует, что каждая позиция смотрит только влево, но вычисления для разных позиций организуются как большие матричные операции. Поэтому здесь хорошо используется GPU: параллелятся позиции prompt, attention heads, элементы батча и сами матричные умножения. На выходе prefill мы получаем логиты для первого нового токена и KV-cache для всего prompt.
+}
+\end{frame}
+
+%------------------------------------------------
+
+\begin{frame}{7. Decode: повторные вычисления}
+\small
+
+\begin{columns}[T,totalwidth=\textwidth]
+\begin{column}{0.48\textwidth}
+\textbf{Наивный вариант:}
+\[
+\begin{aligned}
+\text{step 1: } & x \\
+\text{step 2: } & x, y_1 \\
+\text{step 3: } & x, y_1, y_2 \\
+\text{step 4: } & x, y_1, y_2, y_3
+\end{aligned}
+\]
+
+\vspace{0.3em}
+
+{\color{red}
+Старый контекст пересчитывается снова и снова.
+}
+\end{column}
+
+\begin{column}{0.48\textwidth}
+\textbf{Decode-фаза:}
+\[
+p(y_t \mid x, y_{<t})
+\]
+
+\begin{itemize}
+  \item будущие токены неизвестны;
+  \item каждый шаг зависит от предыдущего;
+  \item один новый токен даёт мало работы для GPU.
+\end{itemize}
+\end{column}
+\end{columns}
+
+\vspace{0.4em}
+
+% # Иллюстрация: последовательная генерация токенов на decode-фазе
+% \includegraphics[width=\linewidth]{.png}
+
+\note{
+После prefill начинается decode. Здесь уже нельзя обработать весь будущий ответ сразу, потому что он ещё неизвестен. Модель генерирует один токен, затем использует его для генерации следующего. Если делать это наивно, то на каждом шаге пришлось бы заново прогонять через модель весь prompt и все уже сгенерированные токены. Это очень неэффективно, потому что большая часть работы повторяется. Кроме того, если активен только один запрос, на каждом decode-шаге модель получает всего один новый токен, и GPU может использоваться не полностью.
+}
+\end{frame}
+
+%------------------------------------------------
+
+\begin{frame}{8. KV-cache: сохраняем уже посчитанное}
+\small
+
+\begin{columns}[T,totalwidth=\textwidth]
+\begin{column}{0.54\textwidth}
+\begin{block}{Идея}
+Не пересчитывать $K$ и $V$ для старых токенов, а сохранять их после каждого шага.
+\end{block}
+
+\[
+K_{\text{cache}} = [K_x,\ K_{y_1},\ K_{y_2},\ldots]
+\]
+\[
+V_{\text{cache}} = [V_x,\ V_{y_1},\ V_{y_2},\ldots]
+\]
+
+На новом шаге:
+\[
+Q_{\text{new}}K_{\text{cache}}^\top
+\]
+\end{column}
+
+\begin{column}{0.42\textwidth}
+\begin{center}
+\begin{tikzpicture}[node distance=0.48cm]
+\node[box, minimum width=2.25cm] (new) {Новый токен};
+\node[proc, below=of new, minimum width=2.45cm] (qkv) {Считаем\\новые $Q,K,V$};
+\node[mem, below=of qkv, minimum width=2.15cm] (cache) {Старый\\KV-cache};
+\node[proc, below=of cache, minimum width=2.45cm] (attn) {Attention\\по прошлому};
+\node[box, below=of attn, minimum width=2.65cm] (next) {Следующий токен};
+
+\draw[arr] (new) -- (qkv);
+\draw[arr] (qkv) -- (cache);
+\draw[arr] (cache) -- (attn);
+\draw[arr] (attn) -- (next);
+\end{tikzpicture}
+\end{center}
+\end{column}
+\end{columns}
+
+\note{
+KV-cache решает проблему повторных вычислений. В attention для каждого токена нужны key и value. Для старых токенов они уже были посчитаны раньше, поэтому их можно сохранить и переиспользовать. На новом decode-шаге мы считаем Q, K и V только для нового токена, добавляем новые K и V в кэш, а attention нового токена считаем по всему сохранённому K-cache и V-cache. Это сильно ускоряет генерацию, потому что мы не прогоняем заново весь старый контекст.
+}
+\end{frame}
+
+%------------------------------------------------
+
+\begin{frame}{9. KV-cache ускоряет вычисления, но расходует память}
+\small
+
+\begin{columns}[T,totalwidth=\textwidth]
+\begin{column}{0.48\textwidth}
+\begin{center}
+\begin{tikzpicture}[scale=0.95, transform shape]
+\node[boxs, minimum width=1.55cm] (a) at (0,1.3) {User A};
+\node[mems, minimum width=2.15cm] (ka) at (3.0,1.3) {KV-cache A};
+
+\node[boxs, minimum width=1.55cm] (b) at (0,0) {User B};
+\node[mems, minimum width=2.15cm] (kb) at (3.0,0) {KV-cache B};
+
+\node[boxs, minimum width=1.55cm] (c) at (0,-1.3) {User C};
+\node[mems, minimum width=2.15cm] (kc) at (3.0,-1.3) {KV-cache C};
+
+\draw[arr] (a) -- (ka);
+\draw[arr] (b) -- (kb);
+\draw[arr] (c) -- (kc);
+\end{tikzpicture}
+\end{center}
+\end{column}
+
+\begin{column}{0.48\textwidth}
+\textbf{Память нужна для:}
+\begin{itemize}
+  \item весов модели;
+  \item активаций;
+  \item KV-cache каждого запроса;
+  \item служебных буферов.
+\end{itemize}
+\end{column}
+\end{columns}
+
+\vspace{0.6em}
+
+\begin{block}{Конфликт}
+\centering
+больше запросов $\Rightarrow$ больше KV-cache $\Rightarrow$ больше GPU-памяти
+\end{block}
+
+\note{
+Однако KV-cache не бесплатный. Мы экономим вычисления, но начинаем активно расходовать GPU-память. Для каждого активного запроса нужно хранить key и value на каждом слое, для каждой attention head и для каждого токена контекста. Если пользователей много, то KV-cache становится одним из главных потребителей памяти. Поэтому появляется новый конфликт: чтобы повысить throughput, хочется держать больше активных запросов, но каждый запрос требует дополнительной памяти под свой KV-cache.
+}
+\end{frame}
+
+%------------------------------------------------
+
+\begin{frame}{10. Static batching: первая попытка загрузить GPU}
+\small
+
+\begin{columns}[T,totalwidth=\textwidth]
+\begin{column}{0.48\textwidth}
+\textbf{Идея:}
+\[
+[A,B,C,D] \rightarrow \text{один batch}
+\]
+
+На каждом decode-step:
+\[
+[A_t,\ B_t,\ C_t,\ D_t]
+\]
+
+\vspace{0.4em}
+
+\textbf{Плюс:}
+\begin{itemize}
+  \item GPU получает больше работы за один шаг.
+\end{itemize}
+\end{column}
+
+\begin{column}{0.48\textwidth}
+\textbf{Проблема: разные длины}
+\[
+\begin{array}{c|c}
+\text{Запрос} & \text{Длина ответа}\\ \hline
+A & 20\\
+B & 300\\
+C & 80\\
+D & 150
+\end{array}
+\]
+
+\vspace{0.3em}
+
+{\color{red}
+Короткие запросы завершаются раньше, слоты простаивают.
+}
+\end{column}
+\end{columns}
+
+\note{
+Если один decode-запрос плохо загружает GPU, естественная идея — объединить несколько запросов в batch. Тогда на каждом шаге модель генерирует по одному токену сразу для нескольких пользователей. Это действительно помогает. Но обычный статический batching плохо подходит для LLM, потому что запросы имеют разную длину. Один ответ может закончиться через 20 токенов, другой — через 300. Если batch фиксированный, то после завершения коротких запросов их места фактически простаивают, пока длинные запросы продолжают выполняться.
+}
+\end{frame}
+
+%------------------------------------------------
+
+\begin{frame}{11. Continuous batching: batch как живой поток}
+\small
+
+\begin{columns}[T,totalwidth=\textwidth]
+\begin{column}{0.48\textwidth}
+\textbf{Static batching}
+\[
+\begin{array}{c|c}
+\text{step 1} & [A,B,C] \\
+\text{step 2} & [A,B,C] \\
+\text{step 3} & [\_,B,C] \\
+\text{step 4} & [\_,B,\_] \\
+\end{array}
+\]
+
+\vspace{0.3em}
+
+{\color{red}
+Пустые слоты не используются.
+}
+\end{column}
+
+\begin{column}{0.48\textwidth}
+\textbf{Continuous batching}
+\[
+\begin{array}{c|c}
+\text{step 1} & [A,B,C] \\
+\text{step 2} & [A,B,C] \\
+A\ \text{finished} & \\
+\text{step 3} & [D,B,C] \\
+C\ \text{finished} & \\
+\text{step 4} & [D,B,E] \\
+\end{array}
+\]
+
+\vspace{0.3em}
+
+{\color{red}
+Новые запросы входят в batch сразу.
+}
+\end{column}
+\end{columns}
+
+\note{
+Continuous batching решает эту проблему. Batch больше не считается фиксированной группой запросов, которую нужно довести до конца. Вместо этого он пересобирается на каждом шаге генерации. Если один запрос завершился, его сразу можно убрать, освободить память и добавить новый запрос из очереди. Поэтому batch становится живым потоком: одни запросы входят, другие выходят, а GPU остаётся загруженным. Это уже не просто батчинг, а iteration-level scheduling, то есть планирование на уровне каждого шага генерации.
+}
+\end{frame}
+
+%------------------------------------------------
+
+\begin{frame}{12. PagedAttention: KV-cache как страничная память}
+\small
+
+\begin{columns}[T,totalwidth=\textwidth]
+\begin{column}{0.48\textwidth}
+\textbf{Наивно:}
+\[
+\text{Request A} \rightarrow
+\boxed{\text{большой непрерывный блок}}
+\]
+
+\vspace{0.6em}
+
+\textbf{Paged KV-cache:}
+\[
+\begin{array}{c|c}
+\text{Request A} & b_1,\ b_7,\ b_9 \\
+\text{Request B} & b_2,\ b_3 \\
+\text{Request C} & b_4,\ b_8,\ b_{11}
+\end{array}
+\]
+\end{column}
+
+\begin{column}{0.48\textwidth}
+\begin{block}{Идея}
+Хранить KV-cache не одним непрерывным куском, а набором блоков, похожих на страницы памяти.
+\end{block}
+
+\textbf{Зачем:}
+\begin{itemize}
+  \item меньше фрагментация;
+  \item память выделяется по мере роста;
+  \item блоки легко освобождать;
+  \item можно держать больше активных запросов.
+\end{itemize}
+\end{column}
+\end{columns}
+
+% # Иллюстрация: PagedAttention, KV-cache разбит на блоки памяти
+% \includegraphics[width=\linewidth]{.png}
+
+\note{
+Continuous batching хочет держать много активных запросов, но тогда резко растёт объём KV-cache. Если каждому запросу заранее выделять большой непрерывный кусок памяти, будет много потерь: неизвестно, сколько токенов реально сгенерирует модель, память может фрагментироваться, часть блоков будет пустовать. PagedAttention решает это через идею, похожую на виртуальную память в операционных системах. KV-cache хранится блоками: логически у запроса одна последовательность токенов, но физически её cache может лежать в разных блоках GPU-памяти. Это позволяет эффективнее использовать память.
+}
+\end{frame}
+
+%------------------------------------------------
+
+\begin{frame}{13. Scheduler: центральный компонент LLM-serving}
+\small
+
+\begin{center}
+\begin{tikzpicture}[scale=0.88, transform shape]
+\node[boxs, minimum width=2.25cm] (queue) at (0,0) {Waiting queue};
+\node[procs, minimum width=2.25cm] (sched) at (2.85,0) {Scheduler};
+\node[procs, minimum width=2.55cm] (batch) at (5.95,0) {Prefill / Decode\\batch};
+\node[procs, minimum width=1.90cm] (gpu) at (8.85,0) {GPU};
+\node[mems, minimum width=2.50cm] (kv) at (5.95,-1.25) {KV-cache manager};
+
+\draw[arr] (queue) -- (sched);
+\draw[arr] (sched) -- (batch);
+\draw[arr] (batch) -- (gpu);
+\draw[arr] (batch) -- (kv);
+\draw[arr] (kv) -- (sched);
+\end{tikzpicture}
+\end{center}
+
+\vspace{0.4em}
+
+\begin{columns}[T,totalwidth=\textwidth]
+\begin{column}{0.48\textwidth}
+\textbf{Scheduler решает:}
+\begin{itemize}
+  \item кого добавить в batch;
+  \item кому продолжить decode;
+  \item сколько prefill-токенов обработать;
+  \item хватает ли KV-cache.
+\end{itemize}
+\end{column}
+
+\begin{column}{0.48\textwidth}
+\textbf{Балансирует:}
+\begin{itemize}
+  \item latency;
+  \item throughput;
+  \item GPU utilization;
+  \item memory budget;
+  \item fairness.
+\end{itemize}
+\end{column}
+\end{columns}
+
+\note{
+Теперь все компоненты нужно связать между собой. Эту роль выполняет scheduler. Он решает, какие запросы сейчас обрабатывать, какие оставить в очереди, какие перевести в decode, а какие только запустить через prefill. При этом scheduler должен учитывать не только вычисления, но и память: хватит ли KV-cache-блоков для новых запросов. Его задача — балансировать задержку для пользователя, общий throughput, загрузку GPU и ограниченную память. Поэтому scheduler можно считать мозгом LLM-serving системы.
+}
+\end{frame}
+
+%------------------------------------------------
+
+\begin{frame}{14. Цельная архитектура LLM-serving}
+\small
+
+\begin{center}
+\begin{tikzpicture}[scale=0.82, transform shape]
+\node[boxs, minimum width=1.70cm] (users) at (0,1.15) {Users};
+\node[procs, minimum width=1.90cm] (tok) at (2.20,1.15) {Tokenization};
+\node[procs, minimum width=1.75cm] (queue) at (4.60,1.15) {Queue};
+\node[procs, minimum width=1.95cm] (sched) at (6.90,1.15) {Scheduler};
+
+\node[procs, minimum width=2.15cm] (batch) at (6.90,-0.65) {Continuous\\batching};
+\node[procs, minimum width=2.10cm] (exec) at (4.40,-0.65) {Prefill /\\Decode};
+\node[procs, minimum width=1.85cm] (gpu) at (2.05,-0.65) {GPU\\forward};
+\node[boxs, minimum width=1.95cm] (out) at (-0.35,-0.65) {Streaming\\output};
+\node[mems, minimum width=2.35cm] (kv) at (4.40,-2.15) {KV-cache /\\PagedAttention};
+
+\draw[arr] (users) -- (tok);
+\draw[arr] (tok) -- (queue);
+\draw[arr] (queue) -- (sched);
+\draw[arr] (sched) -- (batch);
+\draw[arr] (batch) -- (exec);
+\draw[arr] (exec) -- (gpu);
+\draw[arr] (gpu) -- (out);
+\draw[arr] (exec) -- (kv);
+\draw[arr] (kv) -- (batch);
+\end{tikzpicture}
+\end{center}
+
+\vspace{0.45em}
+
+\begin{block}{Главная идея}
+LLM-инференс — это не один forward pass, а система управления потоком запросов, вычислениями и GPU-памятью.
+\end{block}
+
+\note{
+Теперь можно собрать всю архитектуру целиком. Пользовательские запросы сначала токенизируются и попадают в очередь. Scheduler решает, какие запросы обработать дальше. Одни запросы проходят prefill, другие уже находятся в decode. Continuous batching объединяет активные запросы, GPU выполняет forward pass, а KV-cache manager управляет памятью. После каждого шага новые токены отправляются пользователям в режиме streaming. Здесь видно, что каждый механизм появился как ответ на конкретную проблему: prefill использует параллелизм известного prompt, KV-cache убирает повторные вычисления, continuous batching поддерживает загрузку GPU, а PagedAttention помогает не тратить память впустую.
+}
+\end{frame}
+
+%------------------------------------------------
+
+\begin{frame}{15. Вывод}
+\small
+
+\begin{block}{Главный вывод}
+Авторегрессия ограничивает параллелизм внутри одного ответа, но LLM-serving использует параллелизм на уровне всей системы.
+\end{block}
+
+\vspace{0.4em}
+
+\begin{table}
+\centering
+\begin{tabular}{L{3.3cm}L{7.2cm}}
+\toprule
+\textbf{Механизм} & \textbf{Какую проблему решает} \\
+\midrule
+Prefill &
+Параллельно обрабатывает уже известный prompt \\
+KV-cache &
+Не пересчитывает прошлый контекст заново \\
+Continuous batching &
+Поддерживает высокую загрузку GPU \\
+PagedAttention &
+Эффективно использует память под KV-cache \\
+Scheduler &
+Балансирует latency, throughput и memory budget \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\note{
+В итоге основная мысль доклада такая: LLM действительно генерирует текст последовательно, и это ограничивает прямой параллелизм внутри одного ответа. Но современные inference-системы обходят это ограничение на уровне архитектуры сервиса. Они используют prefill для параллельной обработки prompt, KV-cache для переиспользования прошлых вычислений, continuous batching для эффективной загрузки GPU, PagedAttention для экономного хранения cache и scheduler для управления всем потоком запросов. Поэтому ускорение LLM-инференса — это не одна оптимизация, а целая система решений вокруг модели.
+}
+\end{frame}
 
 \end{document}
