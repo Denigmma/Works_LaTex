@@ -15,6 +15,7 @@
 \usepackage{array}
 \usepackage{tikz}
 \usetikzlibrary{arrows.meta,positioning,fit,calc}
+\usepackage{etoolbox}
 
 %  Ссылки
 \usepackage{hyperref}
@@ -27,13 +28,51 @@
 \setbeamertemplate{navigation symbols}{}
 \setbeamertemplate{footline}[frame number]
 
-% Немного уменьшаем заголовки слайдов, чтобы длинные названия не переносились.
-\setbeamerfont{frametitle}{size=\large}
-\setbeamersize{text margin left=0.75cm, text margin right=0.75cm}
+% Компактность: меньше поля, меньше заголовки и интервалы
+\setbeamerfont{frametitle}{size=\normalsize}
+\setbeamersize{text margin left=0.55cm, text margin right=0.55cm}
+\setbeamertemplate{blocks}[rounded][shadow=false]
+
+\setlength{\abovedisplayskip}{0.25em}
+\setlength{\belowdisplayskip}{0.25em}
+
+% Глобально уменьшаем вертикальные отступы в списках itemize
+\let\olditemize\itemize
+\let\endolditemize\enditemize
+
+\renewenvironment{itemize}
+{
+  \olditemize
+  \setlength{\itemsep}{-0.05em}
+  \setlength{\topsep}{0pt}
+  \setlength{\partopsep}{0pt}
+  \setlength{\parsep}{0pt}
+  \setlength{\parskip}{0pt}
+}
+{
+  \endolditemize
+}
+
+\let\oldenumerate\enumerate
+\let\endoldenumerate\endenumerate
+
+\renewenvironment{enumerate}
+{
+  \oldenumerate
+  \setlength{\itemsep}{-0.05em}
+  \setlength{\topsep}{0pt}
+  \setlength{\partopsep}{0pt}
+  \setlength{\parsep}{0pt}
+  \setlength{\parskip}{0pt}
+}
+{
+  \endoldenumerate
+}
+
+\setbeamerfont{block title}{size=\small}
+\setbeamerfont{block body}{size=\small}
 
 % Заметки докладчика скрыты в обычной версии PDF.
-% Чтобы вывести заметки, можно заменить на:
-% \setbeameroption{show notes}
 \setbeameroption{hide notes}
 
 % Удобные колонки для таблиц
@@ -45,7 +84,7 @@
     draw,
     rounded corners,
     align=center,
-    minimum height=0.68cm,
+    minimum height=0.62cm,
     fill=blue!6,
     font=\small
   },
@@ -53,7 +92,7 @@
     draw,
     rounded corners,
     align=center,
-    minimum height=0.55cm,
+    minimum height=0.48cm,
     fill=blue!6,
     font=\scriptsize
   },
@@ -61,7 +100,7 @@
     draw,
     rounded corners,
     align=center,
-    minimum height=0.68cm,
+    minimum height=0.62cm,
     fill=green!8,
     font=\small
   },
@@ -69,7 +108,7 @@
     draw,
     rounded corners,
     align=center,
-    minimum height=0.55cm,
+    minimum height=0.48cm,
     fill=green!8,
     font=\scriptsize
   },
@@ -77,7 +116,7 @@
     draw,
     rounded corners,
     align=center,
-    minimum height=0.68cm,
+    minimum height=0.62cm,
     fill=orange!12,
     font=\small
   },
@@ -85,7 +124,7 @@
     draw,
     rounded corners,
     align=center,
-    minimum height=0.55cm,
+    minimum height=0.48cm,
     fill=orange!12,
     font=\scriptsize
   },
@@ -108,26 +147,27 @@
   \titlepage
 \end{frame}
 
+%------------------------------------------------
 
 \begin{frame}{1. LLM-serving как системная задача}
-\small
+\footnotesize
 
 \begin{columns}[T,totalwidth=\textwidth]
-\begin{column}{0.58\textwidth}
-\vspace{0.4em}
+\begin{column}{0.57\textwidth}
 
 \begin{center}
-\begin{tikzpicture}[scale=0.86, transform shape]
-\node[boxs, minimum width=1.85cm] (u1) at (0,1.45) {User 1};
-\node[boxs, minimum width=1.85cm] (u2) at (0,0) {User 2};
-\node[boxs, minimum width=1.85cm] (u3) at (0,-1.45) {User 3};
+\resizebox{\linewidth}{!}{%
+\begin{tikzpicture}
+\node[boxs, minimum width=1.65cm] (u1) at (0,1.25) {User 1};
+\node[boxs, minimum width=1.65cm] (u2) at (0,0) {User 2};
+\node[boxs, minimum width=1.65cm] (u3) at (0,-1.25) {User 3};
 
-\node[procs, minimum width=1.65cm] (api) at (2.35,0) {API /\\Queue};
-\node[procs, minimum width=1.85cm] (sched) at (4.75,0) {Scheduler};
-\node[procs, minimum width=1.75cm] (gpu) at (7.05,0) {GPU\\workers};
-\node[boxs, minimum width=1.75cm] (out) at (9.25,0) {Streaming\\output};
+\node[procs, minimum width=1.55cm] (api) at (2.25,0) {API /\\Queue};
+\node[procs, minimum width=1.65cm] (sched) at (4.55,0) {Scheduler};
+\node[procs, minimum width=1.65cm] (gpu) at (6.85,0) {GPU\\workers};
+\node[boxs, minimum width=1.75cm] (out) at (9.05,0) {Streaming\\output};
 
-\node[mems, minimum width=2.25cm] (kv) at (4.75,-1.7) {KV-cache\\memory};
+\node[mems, minimum width=2.15cm] (kv) at (4.55,-1.55) {KV-cache\\memory};
 
 \draw[arr] (u1.east) -- (api.west);
 \draw[arr] (u2.east) -- (api.west);
@@ -138,51 +178,53 @@
 \draw[arr] (gpu.east) -- (out.west);
 
 \draw[arr] (sched.south) -- (kv.north);
-\draw[arr] (kv.east) -- ++(1.3,0) |- (gpu.south);
-\end{tikzpicture}
+\draw[arr] (kv.east) -- ++(1.25,0) -| (gpu.south);
+\end{tikzpicture}}
 \end{center}
 
-\vspace{0.3em}
+\vspace{-0.15em}
 
 \begin{block}{Главная идея}
-LLM-инференс в сервисе — это не один запуск модели, а управление потоком запросов, вычислениями и GPU-памятью.
+LLM-инференс в сервисе --- это не один запуск модели, а управление потоком запросов, вычислениями и GPU-памятью.
 \end{block}
 
 \end{column}
 
-\begin{column}{0.38\textwidth}
-\vspace{0.3em}
+\begin{column}{0.39\textwidth}
 
 \textbf{Система должна балансировать:}
 
 \begin{itemize}
-  \item \textbf{latency} — задержка ответа;
-  \item \textbf{throughput} — токены/сек;
-  \item \textbf{GPU utilization} — загрузка GPU;
-  \item \textbf{memory budget} — лимит GPU-памяти;
-  \item \textbf{streaming} — выдача ответа по токенам.
+  \item \textbf{latency} --- задержку ответа;
+  \item \textbf{throughput} --- токены/сек;
+  \item \textbf{GPU utilization} --- загрузку GPU;
+  \item \textbf{memory budget} --- лимит памяти;
+  \item \textbf{streaming} --- выдачу по токенам.
 \end{itemize}
 
+\vspace{0.15em}
+
 \begin{alertblock}{Проблема}
-Запросы приходят параллельно, имеют разную длину и конкурируют за одни и те же GPU-ресурсы.
+Запросы приходят параллельно, имеют разную длину и конкурируют за одни GPU-ресурсы.
 \end{alertblock}
 
 \end{column}
 \end{columns}
+
 \end{frame}
 
-
-
+%------------------------------------------------
 
 \begin{frame}{2. Почему инференс LLM сложен}
-\small
+\footnotesize
 
 \begin{columns}[T,totalwidth=\textwidth]
 \begin{column}{0.55\textwidth}
 
 \begin{center}
-\begin{tikzpicture}[node distance=0.45cm]
-\node[box, minimum width=1.8cm] (x) {prompt $x$};
+\resizebox{0.86\linewidth}{!}{%
+\begin{tikzpicture}[node distance=0.42cm]
+\node[box, minimum width=1.75cm] (x) {prompt $x$};
 \node[box, right=of x] (y1) {$y_1$};
 \node[box, right=of y1] (y2) {$y_2$};
 \node[box, right=of y2] (y3) {$y_3$};
@@ -192,10 +234,10 @@ LLM-инференс в сервисе — это не один запуск м�
 \draw[arr] (y1) -- (y2);
 \draw[arr] (y2) -- (y3);
 \draw[arr] (y3) -- (dots);
-\end{tikzpicture}
+\end{tikzpicture}}
 \end{center}
 
-\vspace{0.6em}
+\vspace{-0.1em}
 
 \begin{block}{Авторегрессионная генерация}
 \[
@@ -205,7 +247,7 @@ p(y_t \mid x, y_1,\ldots,y_{t-1})
 \]
 \end{block}
 
-\vspace{0.2em}
+\vspace{-0.05em}
 
 \begin{alertblock}{Ограничение}
 Нельзя независимо посчитать будущие токены одного ответа:
@@ -216,26 +258,24 @@ y_{t+1} \text{ зависит от } y_t
 
 \end{column}
 
-\begin{column}{0.40\textwidth}
+\begin{column}{0.41\textwidth}
 
 \textbf{Что это означает для системы:}
 
 \begin{itemize}
-  \item один ответ генерируется последовательно;
-  \item decode состоит из множества маленьких шагов;
+  \item ответ генерируется последовательно;
+  \item генерация состоит из маленьких шагов;
   \item один запрос плохо загружает GPU;
-  \item параллелизм нужно искать не только внутри ответа.
+  \item параллелизм нужно искать на уровне системы.
 \end{itemize}
-
-\vspace{0.6em}
 
 \begin{block}{Где искать параллелизм?}
 \begin{itemize}
   \item между запросами;
-  \item внутри batch;
-  \item в prefill-фазе;
-  \item в управлении KV-cache;
-  \item в scheduler-е.
+  \item внутри батча;
+  \item при обработке входных токенов;
+  \item в кэше контекста;
+  \item в планировании запросов.
 \end{itemize}
 \end{block}
 
@@ -244,42 +284,39 @@ y_{t+1} \text{ зависит от } y_t
 
 \end{frame}
 
-
-
-
-
-  \begin{frame}{3. От текста к входу модели}
-\small
+\begin{frame}{3. От текста к входу модели}
+\footnotesize
 
 \begin{columns}[T,totalwidth=\textwidth]
-\begin{column}{0.58\textwidth}
+\begin{column}{0.59\textwidth}
 
 \begin{center}
-\begin{tikzpicture}[scale=0.88, transform shape]
-\node[boxs, minimum width=1.55cm] (text) at (0,0) {Текст};
-\node[procs, minimum width=1.8cm] (tok) at (2.05,0) {Токенизация};
-\node[boxs, minimum width=1.8cm] (ids) at (4.35,0) {\texttt{input\_ids}};
-\node[procs, minimum width=1.9cm] (emb) at (6.75,0) {Embedding\\lookup};
-\node[boxs, minimum width=2.0cm] (h) at (9.25,0) {$H_0$};
+\resizebox{\linewidth}{!}{%
+\begin{tikzpicture}
+\node[boxs, minimum width=1.45cm] (text) at (0,0) {Текст};
+\node[procs, minimum width=1.65cm] (tok) at (1.9,0) {Токенизация};
+\node[boxs, minimum width=1.65cm] (ids) at (4.0,0) {\texttt{input\_ids}};
+\node[procs, minimum width=1.8cm] (emb) at (6.25,0) {Embedding\\lookup};
+\node[boxs, minimum width=1.45cm] (h) at (8.45,0) {$H_0$};
 
 \draw[arr] (text) -- (tok);
 \draw[arr] (tok) -- (ids);
 \draw[arr] (ids) -- (emb);
 \draw[arr] (emb) -- (h);
-\end{tikzpicture}
+\end{tikzpicture}}
 \end{center}
 
-\vspace{0.8em}
+\vspace{0.1em}
 
 \begin{block}{Вход трансформера}
 После embedding lookup модель получает матрицу входных представлений:
 \[
 H_0 \in \mathbb{R}^{S \times d_{\text{model}}}
 \]
-где $S$ — число токенов во входной последовательности.
+где $S$ --- число токенов во входной последовательности.
 \end{block}
 
-\vspace{0.4em}
+\vspace{-0.1em}
 
 \[
 E \in \mathbb{R}^{|\mathcal{V}| \times d_{\text{model}}},
@@ -289,22 +326,22 @@ E \in \mathbb{R}^{|\mathcal{V}| \times d_{\text{model}}},
 
 \end{column}
 
-\begin{column}{0.38\textwidth}
+\begin{column}{0.37\textwidth}
 
 \textbf{Что важно для инференса:}
 
 \begin{itemize}
   \item вход имеет длину $S$ токенов;
-  \item каждый токен представлен вектором размерности $d_{\text{model}}$;
+  \item каждый токен --- вектор размерности $d_{\text{model}}$;
   \item дальше вычисления идут над матрицами;
   \item стоимость attention зависит от длины последовательности;
-  \item кэш будет храниться для токенов контекста.
+  \item кэш хранится для токенов контекста.
 \end{itemize}
 
-\vspace{0.5em}
+\vspace{0.15em}
 
-\begin{alertblock}{Переход к следующему шагу}
-Дальше эти представления проходят через слои decoder-only Transformer.
+\begin{alertblock}{Дальше}
+Эти представления проходят через слои decoder-only Transformer.
 \end{alertblock}
 
 \end{column}
@@ -312,27 +349,25 @@ E \in \mathbb{R}^{|\mathcal{V}| \times d_{\text{model}}},
 
 \end{frame}
 
+%------------------------------------------------
 
-
-
-
-  \begin{frame}{4. Attention: что можно сохранить и переиспользовать}
-\small
+\begin{frame}{4. Attention: что можно сохранить и переиспользовать}
+\footnotesize
 
 \begin{columns}[T,totalwidth=\textwidth]
 \begin{column}{0.53\textwidth}
 
 \begin{center}
-\begin{tikzpicture}[scale=0.9, transform shape]
-\node[boxs, minimum width=1.45cm] (h) at (0,0) {$H_l$};
+\resizebox{\linewidth}{!}{%
+\begin{tikzpicture}
+\node[boxs, minimum width=1.25cm] (h) at (0,0) {$H_l$};
 
-\node[procs, minimum width=1.65cm] (q) at (2.15,1.1) {$Q=H_lW_Q$};
-\node[procs, minimum width=1.65cm] (k) at (2.15,0) {$K=H_lW_K$};
-\node[procs, minimum width=1.65cm] (v) at (2.15,-1.1) {$V=H_lW_V$};
+\node[procs, minimum width=1.55cm] (q) at (2.05,1.0) {$Q=H_lW_Q$};
+\node[procs, minimum width=1.55cm] (k) at (2.05,0) {$K=H_lW_K$};
+\node[procs, minimum width=1.55cm] (v) at (2.05,-1.0) {$V=H_lW_V$};
 
-\node[proc, minimum width=2.35cm] (attn) at (5.25,0) {Causal\\self-attention};
-
-\node[boxs, minimum width=1.45cm] (out) at (8.25,0) {$H_{l+1}$};
+\node[proc, minimum width=2.15cm] (attn) at (5.0,0) {Causal\\self-attention};
+\node[boxs, minimum width=1.25cm] (out) at (7.75,0) {$H_{l+1}$};
 
 \draw[arr] (h.east) -- (q.west);
 \draw[arr] (h.east) -- (k.west);
@@ -343,10 +378,10 @@ E \in \mathbb{R}^{|\mathcal{V}| \times d_{\text{model}}},
 \draw[arr] (v.east) -- (attn.west);
 
 \draw[arr] (attn.east) -- (out.west);
-\end{tikzpicture}
+\end{tikzpicture}}
 \end{center}
 
-\vspace{0.5em}
+\vspace{-0.1em}
 
 \begin{block}{Self-attention}
 \[
@@ -358,7 +393,7 @@ E \in \mathbb{R}^{|\mathcal{V}| \times d_{\text{model}}},
 \]
 \end{block}
 
-\vspace{0.2em}
+\vspace{-0.1em}
 
 \[
 Q,K,V \in \mathbb{R}^{S \times d_{\text{head}}}
@@ -381,9 +416,13 @@ t_4 & \checkmark & \checkmark & \checkmark & \checkmark
 \end{array}
 \]
 
+\vspace{-0.15em}
+
 \begin{alertblock}{Ключевое наблюдение}
 Для уже обработанных токенов их $K$ и $V$ в каждом слое дальше не меняются.
 \end{alertblock}
+
+\vspace{-0.1em}
 
 \begin{block}{Идея}
 Сохранить старые $K,V$ и использовать их при генерации следующих токенов.
@@ -394,11 +433,14 @@ t_4 & \checkmark & \checkmark & \checkmark & \checkmark
 
 \end{frame}
 
+%------------------------------------------------
+
 \begin{frame}{5. Две фазы инференса: prefill и decode}
-\small
+\footnotesize
 
 \begin{center}
-\begin{tikzpicture}[scale=0.88, transform shape]
+\resizebox{0.86\linewidth}{!}{%
+\begin{tikzpicture}
 \node[boxs, minimum width=1.75cm] (prompt) at (0,0) {Prompt\\tokens};
 \node[procs, minimum width=1.45cm] (prefill) at (2.2,0) {Prefill};
 \node[mems, minimum width=1.55cm] (cache) at (4.25,0) {KV-cache};
@@ -409,14 +451,14 @@ t_4 & \checkmark & \checkmark & \checkmark & \checkmark
 \draw[arr] (prefill.east) -- (cache.west);
 \draw[arr] (cache.east) -- (decode.west);
 \draw[arr] (decode.east) -- (answer.west);
-\end{tikzpicture}
+\end{tikzpicture}}
 \end{center}
 
-\vspace{0.7em}
+\vspace{0.25em}
 
 \begin{table}
 \centering
-\begin{tabular}{L{2.1cm}L{4.2cm}L{4.4cm}}
+\begin{tabular}{L{2.0cm}L{4.1cm}L{4.35cm}}
 \toprule
 \textbf{Фаза} & \textbf{Что делает} & \textbf{Профиль нагрузки} \\
 \midrule
@@ -431,69 +473,66 @@ t_4 & \checkmark & \checkmark & \checkmark & \checkmark
 \end{tabular}
 \end{table}
 
-\vspace{0.4em}
+\vspace{-0.1em}
 
 \begin{block}{Почему это разделение важно}
-Prefill в основном влияет на время до первого токена, а decode — на скорость продолжения ответа.
+Prefill в основном влияет на время до первого токена, а decode --- на скорость продолжения ответа.
 \end{block}
 
 \end{frame}
 
-  \begin{frame}{6. Prefill: compute-bound фаза}
-\small
+\begin{frame}{6. Prefill: compute-bound фаза}
+\footnotesize
 
 \begin{columns}[T,totalwidth=\textwidth]
-\begin{column}{0.55\textwidth}
+\begin{column}{0.54\textwidth}
 
 \begin{center}
-\begin{tikzpicture}[node distance=0.65cm]
-\node[box, minimum width=5.9cm] (tokens) {$[t_1,\ t_2,\ \ldots,\ t_S]$};
-\node[proc, below=of tokens, minimum width=5.1cm] (forward) {Один forward pass\\по всему prompt};
-\node[mem, below left=0.7cm and 0.25cm of forward, minimum width=2.6cm] (kv) {KV-cache\\для prompt};
-\node[box, below right=0.7cm and 0.25cm of forward, minimum width=2.6cm] (logits) {Logits\\первого токена};
+\resizebox{0.92\linewidth}{!}{%
+\begin{tikzpicture}[node distance=0.55cm]
+\node[box, minimum width=5.5cm] (tokens) {$[t_1,\ t_2,\ \ldots,\ t_S]$};
+\node[proc, below=of tokens, minimum width=4.8cm] (forward) {Один forward pass\\по всему prompt};
+\node[mem, below left=0.55cm and 0.15cm of forward, minimum width=2.4cm] (kv) {KV-cache\\для prompt};
+\node[box, below right=0.55cm and 0.15cm of forward, minimum width=2.4cm] (logits) {Logits\\первого токена};
 
 \draw[arr] (tokens) -- (forward);
 \draw[arr] (forward) -- (kv);
 \draw[arr] (forward) -- (logits);
-\end{tikzpicture}
+\end{tikzpicture}}
 \end{center}
 
-\vspace{0.4em}
+\vspace{0.05em}
 
 \begin{block}{Сложность attention}
-Для prompt длины $S$ строится матрица внимания размера:
+Для prompt длины $S$ строится матрица внимания размера $S \times S$, поэтому:
 \[
-S \times S
-\]
-Поэтому стоимость self-attention растёт примерно как:
-\[
-O(S^2)
+\operatorname{cost}_{\text{attn}} \sim O(S^2)
 \]
 \end{block}
 
 \end{column}
 
-\begin{column}{0.41\textwidth}
+\begin{column}{0.42\textwidth}
 
 \textbf{Почему GPU загружен хорошо:}
 
 \begin{itemize}
   \item все токены prompt известны заранее;
   \item вычисления идут крупными матрицами;
-  \item параллелятся позиции, слои и attention heads;
+  \item параллелятся позиции и attention heads;
   \item высокая арифметическая интенсивность.
 \end{itemize}
 
-\vspace{0.6em}
+\vspace{0.15em}
 
 \begin{alertblock}{Ключевая метрика}
-\textbf{TTFT} — Time To First Token, время до появления первого токена ответа.
+\textbf{TTFT} --- Time To First Token, время до появления первого токена ответа.
 \end{alertblock}
 
-\vspace{0.3em}
+\vspace{-0.05em}
 
 \begin{block}{Результат prefill}
-После prefill у нас есть первый прогноз и готовый KV-cache для всего входного контекста.
+Первый прогноз и готовый KV-cache для всего входного контекста.
 \end{block}
 
 \end{column}
@@ -501,48 +540,53 @@ O(S^2)
 
 \end{frame}
 
+%------------------------------------------------
 
-
-
-  \begin{frame}{7. Decode: memory-bound фаза}
-\small
+\begin{frame}{7. Decode: memory-bound фаза}
+\footnotesize
 
 \begin{columns}[T,totalwidth=\textwidth]
-\begin{column}{0.55\textwidth}
+\begin{column}{0.54\textwidth}
 
 \begin{center}
-\begin{tikzpicture}[scale=0.9, transform shape]
-\node[boxs, minimum width=1.55cm] (yt) at (0,0) {Новый\\токен};
-\node[proc, minimum width=1.8cm] (qkv) at (2.35,0) {Считаем\\новые $Q,K,V$};
-\node[mems, minimum width=2.2cm] (cache) at (5.0,0) {Читаем весь\\KV-cache};
-\node[proc, minimum width=1.85cm] (attn) at (7.65,0) {Attention};
-\node[boxs, minimum width=1.55cm] (next) at (10.0,0) {Следующий\\токен};
+\resizebox{\linewidth}{!}{%
+\begin{tikzpicture}
+\node[boxs, minimum width=1.35cm] (yt) at (0,0) {Новый\\токен};
+\node[proc, minimum width=1.65cm] (qkv) at (2.0,0) {Новые\\$Q,K,V$};
+\node[mems, minimum width=2.0cm] (cache) at (4.35,0) {Читаем весь\\KV-cache};
+\node[proc, minimum width=1.65cm] (attn) at (6.75,0) {Attention};
+\node[boxs, minimum width=1.45cm] (next) at (8.9,0) {Следующий\\токен};
 
 \draw[arr] (yt) -- (qkv);
 \draw[arr] (qkv) -- (cache);
 \draw[arr] (cache) -- (attn);
 \draw[arr] (attn) -- (next);
 
-\node[boxs, minimum width=1.0cm] (s1) at (1.0,-1.65) {step 1};
-\node[boxs, minimum width=1.0cm] (s2) at (2.4,-1.65) {step 2};
-\node[boxs, minimum width=1.0cm] (s3) at (3.8,-1.65) {step 3};
-\node[boxs, minimum width=1.0cm] (s4) at (5.2,-1.65) {$\ldots$};
+\node[boxs, minimum width=0.85cm] (s1) at (1.1,-1.35) {step 1};
+\node[boxs, minimum width=0.85cm] (s2) at (2.45,-1.35) {step 2};
+\node[boxs, minimum width=0.85cm] (s3) at (3.8,-1.35) {step 3};
+\node[boxs, minimum width=0.85cm] (s4) at (5.15,-1.35) {$\ldots$};
 
 \draw[arr] (s1) -- (s2);
 \draw[arr] (s2) -- (s3);
 \draw[arr] (s3) -- (s4);
-\end{tikzpicture}
+\end{tikzpicture}}
 \end{center}
 
-\vspace{0.5em}
+\vspace{0.05em}
 
 \begin{block}{Особенность decode}
-На каждом шаге добавляется только один новый токен, но attention обращается ко всему уже накопленному контексту.
+На каждом шаге добавляется один новый токен, но attention обращается ко всему уже накопленному контексту.
 \end{block}
+
+\begin{alertblock}{Ключевые метрики}
+\textbf{TPOT} --- Time Per Output Token.\\[0.25em]
+\textbf{tokens/sec} --- пропускная способность генерации.
+\end{alertblock}
 
 \end{column}
 
-\begin{column}{0.41\textwidth}
+\begin{column}{0.42\textwidth}
 
 \textbf{Почему это memory-bound:}
 
@@ -553,17 +597,8 @@ O(S^2)
   \item один запрос плохо насыщает GPU.
 \end{itemize}
 
-\vspace{0.5em}
 
-\begin{alertblock}{Ключевые метрики}
-\textbf{TTFT} — время на один следующий токен (Time Per Output Token).
-
-\vspace{0.3em}
-
-\textbf{tokens/sec} — пропускная способность генерации.
-\end{alertblock}
-
-\vspace{0.4em}
+\vspace{-0.05em}
 
 \begin{block}{Вывод}
 Чтобы загрузить GPU, нужно выполнять decode сразу для многих запросов.
@@ -574,35 +609,35 @@ O(S^2)
 
 \end{frame}
 
+%------------------------------------------------
 
-
-
-  \begin{frame}{8. KV-cache: ускорение за счёт памяти}
-\small
+\begin{frame}{8. KV-cache: ускорение за счёт памяти}
+\footnotesize
 
 \begin{columns}[T,totalwidth=\textwidth]
-\begin{column}{0.55\textwidth}
+\begin{column}{0.54\textwidth}
 
 \begin{center}
-\begin{tikzpicture}[scale=0.88, transform shape]
-\node[boxs, minimum width=1.75cm] (new) at (0,0) {Новый\\токен};
-\node[proc, minimum width=1.95cm] (qkv) at (2.45,0) {Считаем\\$Q_{\text{new}},K_{\text{new}},V_{\text{new}}$};
-\node[mems, minimum width=2.25cm] (cache) at (5.35,0) {Старый\\KV-cache};
-\node[proc, minimum width=2.05cm] (attn) at (8.25,0) {Attention\\по контексту};
+\resizebox{\linewidth}{!}{%
+\begin{tikzpicture}
+\node[boxs, minimum width=1.45cm] (new) at (0,0) {Новый\\токен};
+\node[proc, minimum width=2.05cm] (qkv) at (2.8,0) {$Q_{new},K_{new},V_{new}$};
+\node[mems, minimum width=1.95cm] (cache) at (5.8,0) {Старый\\KV-cache};
+\node[proc, minimum width=2.0cm] (attn) at (8.8,0) {Attention\\по контексту};
 
 \draw[arr] (new) -- (qkv);
 \draw[arr] (qkv) -- (cache);
 \draw[arr] (cache) -- (attn);
 
-\node[mems, minimum width=3.7cm] (kcache) at (3.0,-1.55) {$K_{\text{cache}}=[K_x,K_{y_1},K_{y_2},\ldots]$};
-\node[mems, minimum width=3.7cm] (vcache) at (7.0,-1.55) {$V_{\text{cache}}=[V_x,V_{y_1},V_{y_2},\ldots]$};
+\node[mems, minimum width=3.15cm] (kcache) at (2.4,-1.35){$K_{cache}=[K_x,K_{y_1},K_{y_2},\ldots]$};
+\node[mems, minimum width=3.15cm] (vcache) at (7.2,-1.35){$V_{cache}=[V_x,V_{y_1},V_{y_2},\ldots]$};
 
 \draw[arr] (qkv.south) -- (kcache.north);
 \draw[arr] (qkv.south) -- (vcache.north);
-\end{tikzpicture}
+\end{tikzpicture}}
 \end{center}
 
-\vspace{0.5em}
+\vspace{0.05em}
 
 \begin{block}{Идея}
 Для старых токенов $K$ и $V$ уже посчитаны. На новом шаге считаем только новый токен и дописываем его $K,V$ в cache.
@@ -610,30 +645,27 @@ O(S^2)
 
 \end{column}
 
-\begin{column}{0.41\textwidth}
+\begin{column}{0.42\textwidth}
 
 \textbf{Память под KV-cache:}
 
 \[
-M_{KV}
-=
-2 \cdot L \cdot B \cdot S \cdot H_{kv}
-\cdot d_{\text{head}} \cdot bytes
+M_{KV}=2LBSH_{kv}d_{\text{head}}\cdot bytes
 \]
 
-\vspace{0.4em}
+\vspace{-0.1em}
 
 \begin{itemize}
-  \item $2$ — храним $K$ и $V$;
-  \item $L$ — число слоёв;
-  \item $B$ — активные запросы;
-  \item $S$ — длина контекста;
-  \item $H_{kv}$ — число KV-heads;
-  \item $d_{\text{head}}$ — размерность head;
-  \item $bytes$ — точность хранения.
+  \item $2$ --- храним $K$ и $V$;
+  \item $L$ --- число слоёв;
+  \item $B$ --- активные запросы;
+  \item $S$ --- длина контекста;
+  \item $H_{kv}$ --- число KV-heads;
+  \item $d_{\text{head}}$ --- размерность head;
+  \item $bytes$ --- точность хранения.
 \end{itemize}
 
-\vspace{0.3em}
+\vspace{0.05em}
 
 \begin{alertblock}{Компромисс}
 Меньше вычислений, но больше расход GPU-памяти.
@@ -644,24 +676,27 @@ M_{KV}
 
 \end{frame}
 
+%------------------------------------------------
 
-  \begin{frame}{9. Static batching: почему недостаточно}
+\begin{frame}{9. Static batching: почему недостаточно}
 \small
 
 \begin{columns}[T,totalwidth=\textwidth]
 \begin{column}{0.48\textwidth}
 
 \textbf{Идея:}
+
 \[
 [A,B,C,D] \rightarrow \text{один batch}
 \]
 
 На каждом decode-step:
+
 \[
 [A_t,\ B_t,\ C_t,\ D_t]
 \]
 
-\vspace{0.4em}
+\vspace{0.25em}
 
 \begin{block}{Плюс}
 GPU получает больше работы за один запуск модели.
@@ -683,7 +718,7 @@ D & 150
 \end{array}
 \]
 
-\vspace{0.3em}
+\vspace{0.1em}
 
 \begin{alertblock}{Недостаток}
 Короткие запросы завершаются раньше, а их места в batch простаивают.
@@ -694,10 +729,10 @@ D & 150
 
 \end{frame}
 
+%------------------------------------------------
 
-
-  \begin{frame}{10. Continuous batching}
-\small
+\begin{frame}{10. Continuous batching}
+\footnotesize
 
 \begin{columns}[T,totalwidth=\textwidth]
 \begin{column}{0.48\textwidth}
@@ -713,7 +748,7 @@ D & 150
 \end{array}
 \]
 
-\vspace{0.4em}
+\vspace{-0.05em}
 
 \begin{alertblock}{Проблема}
 Пустые слоты остаются внутри batch.
@@ -736,7 +771,7 @@ C\ \text{finished} & \\
 \end{array}
 \]
 
-\vspace{0.4em}
+\vspace{-0.05em}
 
 \begin{block}{Идея}
 Batch пересобирается на каждом шаге генерации.
@@ -745,7 +780,7 @@ Batch пересобирается на каждом шаге генерации
 \end{column}
 \end{columns}
 
-\vspace{0.5em}
+\vspace{0.15em}
 
 \begin{block}{Iteration-level scheduling}
 Планировщик принимает решения не один раз на весь запрос, а на каждой итерации генерации.
@@ -753,31 +788,29 @@ Batch пересобирается на каждом шаге генерации
 
 \end{frame}
 
+%------------------------------------------------
+
 \begin{frame}{11. Проблема памяти при continuous batching}
-\small
+\footnotesize
 
 \begin{columns}[T,totalwidth=\textwidth]
-\begin{column}{0.50\textwidth}
+\begin{column}{0.49\textwidth}
 
-\textbf{Continuous batching держит больше активных запросов:}
+\textbf{Больше активных запросов:}
 
 \[
-B \uparrow \quad \Rightarrow \quad M_{KV} \uparrow
+B \uparrow \quad \Rightarrow \quad M_{KV} \uparrow,
+\qquad
+M_{KV} \sim B \cdot S
 \]
 
-\vspace{0.4em}
+\vspace{0.1em}
 
 \begin{block}{Напоминание}
 KV-cache растёт с числом активных запросов и длиной их контекста.
 \end{block}
 
-\vspace{0.4em}
-
-\[
-M_{KV} \sim B \cdot S
-\]
-
-\vspace{0.3em}
+\vspace{0.1em}
 
 \begin{alertblock}{Новый bottleneck}
 Теперь ограничением становится не только вычисление, но и GPU-память.
@@ -785,26 +818,19 @@ M_{KV} \sim B \cdot S
 
 \end{column}
 
-\begin{column}{0.46\textwidth}
+\begin{column}{0.47\textwidth}
 
 \textbf{Наивное выделение памяти:}
 
 \[
-\text{Request A} \rightarrow
-\boxed{\phantom{xxxxxxxxxxxx}}
+\begin{array}{lcl}
+\text{Request A} & \rightarrow & \boxed{\phantom{xxxxxxxxxx}}\\[0.2em]
+\text{Request B} & \rightarrow & \boxed{\phantom{xxxxxxxxxx}}\\[0.2em]
+\text{Request C} & \rightarrow & \boxed{\phantom{xxxxxxxxxx}}
+\end{array}
 \]
 
-\[
-\text{Request B} \rightarrow
-\boxed{\phantom{xxxxxxxxxxxx}}
-\]
-
-\[
-\text{Request C} \rightarrow
-\boxed{\phantom{xxxxxxxxxxxx}}
-\]
-
-\vspace{0.4em}
+\vspace{-0.05em}
 
 \begin{itemize}
   \item заранее неизвестна длина ответа;
@@ -813,7 +839,7 @@ M_{KV} \sim B \cdot S
   \item появляются фрагменты свободной памяти.
 \end{itemize}
 
-\vspace{0.3em}
+\vspace{0.05em}
 
 \begin{alertblock}{Проблема}
 Непрерывные блоки дают фрагментацию и перерасход памяти.
@@ -824,10 +850,10 @@ M_{KV} \sim B \cdot S
 
 \end{frame}
 
+%------------------------------------------------
 
-
-  \begin{frame}{12. PagedAttention: KV-cache как страничная память}
-\small
+\begin{frame}{12. PagedAttention: KV-cache как страничная память}
+\footnotesize
 
 \begin{columns}[T,totalwidth=\textwidth]
 \begin{column}{0.50\textwidth}
@@ -835,11 +861,10 @@ M_{KV} \sim B \cdot S
 \textbf{Логически: одна последовательность}
 
 \[
-\text{Request A}:
-[t_1,t_2,\ldots,t_S]
+\text{Request A}: [t_1,t_2,\ldots,t_S]
 \]
 
-\vspace{0.4em}
+\vspace{0.05em}
 
 \textbf{Физически: набор блоков}
 
@@ -851,7 +876,7 @@ M_{KV} \sim B \cdot S
 \end{array}
 \]
 
-\vspace{0.5em}
+\vspace{0.1em}
 
 \begin{block}{Block table}
 Таблица сопоставляет логические блоки запроса с физическими блоками GPU-памяти.
@@ -862,32 +887,33 @@ M_{KV} \sim B \cdot S
 \begin{column}{0.46\textwidth}
 
 \begin{center}
-\begin{tikzpicture}[scale=0.85, transform shape]
-\node[boxs, minimum width=2.4cm] (req) at (0,1.4) {Request A};
-\node[procs, minimum width=2.4cm] (table) at (0,0) {Block table};
+\resizebox{0.95\linewidth}{!}{%
+\begin{tikzpicture}
+\node[boxs, minimum width=2.2cm] (req) at (0,1.25) {Request A};
+\node[procs, minimum width=2.2cm] (table) at (0,0) {Block table};
 
-\node[mems, minimum width=1.2cm] (b1) at (3.2,1.6) {$b_1$};
-\node[mems, minimum width=1.2cm] (b2) at (4.6,1.6) {$b_2$};
-\node[mems, minimum width=1.2cm] (b3) at (6.0,1.6) {$b_3$};
+\node[mems, minimum width=1.1cm] (b1) at (3.0,1.45) {$b_1$};
+\node[mems, minimum width=1.1cm] (b2) at (4.3,1.45) {$b_2$};
+\node[mems, minimum width=1.1cm] (b3) at (5.6,1.45) {$b_3$};
 
-\node[mems, minimum width=1.2cm] (b7) at (3.2,0.2) {$b_7$};
-\node[mems, minimum width=1.2cm] (b8) at (4.6,0.2) {$b_8$};
-\node[mems, minimum width=1.2cm] (b11) at (6.0,0.2) {$b_{11}$};
+\node[mems, minimum width=1.1cm] (b7) at (3.0,0.15) {$b_7$};
+\node[mems, minimum width=1.1cm] (b8) at (4.3,0.15) {$b_8$};
+\node[mems, minimum width=1.1cm] (b11) at (5.6,0.15) {$b_{11}$};
 
 \draw[arr] (req) -- (table);
 \draw[arr] (table.east) -- (b7.west);
 \draw[arr] (table.east) -- (b2.west);
 \draw[arr] (table.east) -- (b11.west);
-\end{tikzpicture}
+\end{tikzpicture}}
 \end{center}
 
-\vspace{0.4em}
+\vspace{0.05em}
 
 \begin{alertblock}{Идея}
 KV-cache хранится не одним непрерывным куском, а страницами фиксированного размера.
 \end{alertblock}
 
-\vspace{0.3em}
+\vspace{-0.05em}
 
 \begin{block}{Аналогия}
 Как виртуальная память: логический адрес отделён от физического размещения.
@@ -898,9 +924,10 @@ KV-cache хранится не одним непрерывным куском, �
 
 \end{frame}
 
+%------------------------------------------------
 
 \begin{frame}{13. PagedAttention: детали и преимущества}
-\small
+\footnotesize
 
 \begin{columns}[T,totalwidth=\textwidth]
 \begin{column}{0.48\textwidth}
@@ -915,7 +942,7 @@ KV-cache хранится не одним непрерывным куском, �
   \item можно держать больше активных запросов.
 \end{itemize}
 
-\vspace{0.5em}
+\vspace{0.15em}
 
 \begin{alertblock}{Главный эффект}
 Больше запросов помещается в тот же memory budget.
@@ -934,16 +961,22 @@ KV-cache хранится не одним непрерывным куском, �
 \end{array}
 \]
 
+\vspace{-0.1em}
+
 \begin{block}{Shared prefix}
 Если у запросов общий префикс, его блоки можно переиспользовать.
 \end{block}
+
+\vspace{-0.1em}
 
 \begin{block}{Copy-on-Write}
 Копия создаётся только тогда, когда общий блок нужно изменить.
 \end{block}
 
+\vspace{-0.1em}
+
 \begin{block}{vLLM}
-PagedAttention — ключевой механизм управления KV-cache в vLLM.
+PagedAttention --- ключевой механизм управления KV-cache в vLLM.
 \end{block}
 
 \end{column}
@@ -951,27 +984,27 @@ PagedAttention — ключевой механизм управления KV-cac
 
 \end{frame}
 
+%------------------------------------------------
 
-
-
-  \begin{frame}{14. Scheduler: планирование на уровне токенов}
-\small
+\begin{frame}{14. Scheduler: планирование на уровне токенов}
+\footnotesize
 
 \begin{columns}[T,totalwidth=\textwidth]
 \begin{column}{0.56\textwidth}
 
 \begin{center}
-\begin{tikzpicture}[scale=0.82, transform shape]
-\node[boxs, minimum width=2.0cm] (wait) at (0,1.2) {Waiting\\requests};
-\node[boxs, minimum width=2.0cm] (run) at (0,0) {Running\\requests};
-\node[mems, minimum width=2.0cm] (mem) at (0,-1.2) {Free KV\\blocks};
+\resizebox{\linewidth}{!}{%
+\begin{tikzpicture}
+\node[boxs, minimum width=1.75cm] (wait) at (0,1.05) {Waiting\\requests};
+\node[boxs, minimum width=1.75cm] (run) at (0,0) {Running\\requests};
+\node[mems, minimum width=1.75cm] (mem) at (0,-1.05) {Free KV\\blocks};
 
-\node[procs, minimum width=2.25cm] (sched) at (3.2,0) {Scheduler};
+\node[procs, minimum width=2.0cm] (sched) at (2.8,0) {Scheduler};
 
-\node[procs, minimum width=2.45cm] (batch) at (6.5,0.65) {Iteration batch};
-\node[boxs, minimum width=2.45cm] (tokens) at (6.5,-0.65) {Decode tokens\\+ prefill chunks};
+\node[procs, minimum width=2.1cm] (batch) at (5.65,0.55) {Iteration\\batch};
+\node[boxs, minimum width=2.1cm] (tokens) at (5.65,-0.55) {Decode tokens\\+ prefill chunks};
 
-\node[procs, minimum width=1.65cm] (gpu) at (9.4,0) {GPU};
+\node[procs, minimum width=1.35cm] (gpu) at (8.25,0) {GPU};
 
 \draw[arr] (wait.east) -- (sched.west);
 \draw[arr] (run.east) -- (sched.west);
@@ -981,10 +1014,10 @@ PagedAttention — ключевой механизм управления KV-cac
 \draw[arr] (batch) -- (gpu);
 \draw[arr] (tokens.east) -- (gpu.west);
 \draw[arr] (sched.east) -- (tokens.west);
-\end{tikzpicture}
+\end{tikzpicture}}
 \end{center}
 
-\vspace{0.4em}
+\vspace{0.05em}
 
 \begin{block}{Token budget}
 На каждой итерации scheduler выбирает ограниченное число токенов:
@@ -1008,7 +1041,7 @@ N_{\text{prefill}} + N_{\text{decode}} \leq N_{\text{budget}}
   \item защита от starvation.
 \end{itemize}
 
-\vspace{0.4em}
+\vspace{0.1em}
 
 \begin{alertblock}{Суть}
 Scheduler управляет не просто запросами, а токенами и памятью на каждой итерации генерации.
@@ -1019,53 +1052,94 @@ Scheduler управляет не просто запросами, а токен
 
 \end{frame}
 
+%------------------------------------------------
+
 \begin{frame}{15. Итоговая архитектура LLM-serving}
-\small
+\scriptsize
 
 \begin{center}
-\begin{tikzpicture}[scale=0.80, transform shape]
+\begin{tikzpicture}[
+    scale=0.80,
+    transform shape,
+    arr/.style={->, thick, >=latex},
+    boxs/.style={
+        draw,
+        rounded corners=8pt,
+        fill=blue!8,
+        align=center,
+        minimum height=0.65cm
+    },
+    procs/.style={
+        draw,
+        rounded corners=8pt,
+        fill=green!10,
+        align=center,
+        minimum height=0.65cm
+    },
+    mems/.style={
+        draw,
+        rounded corners=8pt,
+        fill=orange!12,
+        align=center,
+        minimum height=0.8cm
+    }
+]
+
+% ---------- верхний ряд ----------
 \node[boxs, minimum width=1.7cm] (users) at (0,1.2) {Users};
 \node[procs, minimum width=1.8cm] (queue) at (2.2,1.2) {Queue};
 \node[procs, minimum width=2.0cm] (sched) at (4.7,1.2) {Scheduler};
 \node[procs, minimum width=2.25cm] (batch) at (7.4,1.2) {Iteration\\batch};
 \node[procs, minimum width=1.6cm] (gpu) at (10.0,1.2) {GPU};
 
-\node[procs, minimum width=2.2cm] (prefill) at (5.8,-0.55) {Prefill};
-\node[procs, minimum width=2.2cm] (decode) at (8.2,-0.55) {Decode};
+% ---------- средний ряд: чуть шире и по центру ----------
+\node[procs, minimum width=2.2cm] (prefill) at (5.35,-0.10) {Prefill};
+\node[procs, minimum width=2.2cm] (decode) at (8.15,-0.10) {Decode};
+\node[boxs, minimum width=2.0cm] (out) at (10.75,-0.10) {Streaming\\output};
 
-\node[mems, minimum width=3.0cm] (kv) at (7.0,-2.2) {KV-cache manager\\+ PagedAttention};
+\node[mems, minimum width=3.1cm] (kv) at (6.85,-1.25)
+{KV-cache manager\\+ PagedAttention};
 
-\node[boxs, minimum width=2.0cm] (out) at (10.0,-0.55) {Streaming\\output};
-
+% ---------- основной верхний поток ----------
 \draw[arr] (users) -- (queue);
 \draw[arr] (queue) -- (sched);
 \draw[arr] (sched) -- (batch);
 \draw[arr] (batch) -- (gpu);
 
+% ---------- стрелки от Scheduler ----------
 \draw[arr] (sched.south) -- (prefill.north);
 \draw[arr] (sched.south) -- (decode.north);
 
+% ---------- Prefill -> Decode -> Streaming output ----------
 \draw[arr] (prefill.east) -- (decode.west);
 \draw[arr] (decode.east) -- (out.west);
 
-\draw[arr] (prefill.south) -- (kv.north);
-\draw[arr] (decode.south) -- (kv.north);
-\draw[arr] (kv.west) -- ++(-1.6,0) |- (sched.south);
+% ---------- стрелки в KV-cache: теперь попадают в верхнюю грань блока ----------
+\draw[arr] (prefill.south) -- ([xshift=-0.65cm]kv.north);
+\draw[arr] (decode.south) -- ([xshift=0.65cm]kv.north);
+
+% ---------- обратная связь от KV-cache manager к Scheduler ----------
+% финальный короткий участок направлен строго вверх в Scheduler
+\draw[arr]
+    (kv.west)
+    -- ++(-1.35,0)
+    |- ([xshift=-0.45cm,yshift=-0.22cm]sched.south)
+    -- ([xshift=-0.45cm]sched.south);
 
 \end{tikzpicture}
 \end{center}
 
-\vspace{0.5em}
+\vspace{-0.1em}
 
 \begin{block}{Главная идея}
-Ускорение LLM-инференса — это не одна оптимизация, а совместная работа вычислений, батчинга, кэша, памяти и планировщика.
+Ускорение LLM-инференса --- это совместная работа вычислений, батчинга, кэша, памяти и планировщика.
 \end{block}
 
-\vspace{0.3em}
+\vspace{-0.1em}
 
 \begin{table}
 \centering
-\begin{tabular}{L{3.1cm}L{7.2cm}}
+\begin{tabular}{L{3.1cm}L{7.1cm}}
 \toprule
 \textbf{Компонент} & \textbf{Роль в системе} \\
 \midrule
@@ -1080,7 +1154,9 @@ Scheduler & Выбирать токены и запросы с учётом comp
 
 \end{frame}
 
-  \begin{frame}{16. Источники}
+%------------------------------------------------
+
+\begin{frame}{16. Источники}
 \small
 
 \begin{enumerate}
@@ -1093,16 +1169,15 @@ Scheduler & Выбирать токены и запросы с учётом comp
   \item vLLM Documentation. \textit{Automatic Prefix Caching / KV Blocks}.
 \end{enumerate}
 
-\vspace{0.6em}
+\vspace{0.3em}
 
 \begin{block}{Что взято из источников}
 \begin{itemize}
-  \item Orca — iteration-level scheduling и continuous batching.
-  \item PagedAttention / vLLM — блочное хранение KV-cache, block table, shared prefix и Copy-on-Write.
+  \item Orca --- iteration-level scheduling и continuous batching.
+  \item PagedAttention / vLLM --- блочное хранение KV-cache, block table, shared prefix и Copy-on-Write.
 \end{itemize}
 \end{block}
 
 \end{frame}
-
 
 \end{document}
