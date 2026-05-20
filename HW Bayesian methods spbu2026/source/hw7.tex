@@ -1,0 +1,236 @@
+% !TeX program = xelatex
+\documentclass[12pt,a4paper]{article}
+
+% Поля
+\usepackage{geometry}
+\geometry{margin=1.5cm}
+
+% Язык + шрифты (XeLaTeX)
+\usepackage{fontspec}
+\setmainfont{Times New Roman}
+\usepackage{polyglossia}
+\setdefaultlanguage{russian}
+
+% Математика
+\usepackage{amsmath,amssymb,mathtools}
+\usepackage{bm}
+
+% Таблицы
+\usepackage{booktabs}
+
+% Гиперссылки
+\usepackage{hyperref}
+\hypersetup{
+  unicode=true,
+  colorlinks=true,
+  linkcolor=black,
+  urlcolor=blue,
+  citecolor=black,
+  pdftitle={Домашнее задание по предмету Байесовские методы}
+}
+
+% Операторы
+\DeclareMathOperator{\Var}{Var}
+\DeclareMathOperator{\Cov}{Cov}
+\DeclareMathOperator{\Med}{Med}
+\DeclareMathOperator{\Mode}{Mode}
+\DeclareMathOperator{\E}{\mathbb{E}}
+
+\title{\textbf{Домашнее задание №7\\ по предмету Байесовские методы}}
+\author{Денис Мурадян}
+\date{\today}
+
+\begin{document}
+
+\maketitle
+
+\section*{Задача}
+
+\subsection*{Условие}
+
+Пусть задана модель:
+\[
+p(X,\mu,\lambda)
+=
+\left[\prod_{n=1}^N p(x_n \mid \mu,\lambda)\right] p(\mu,\lambda),
+\]
+\[
+p(x_n \mid \mu,\lambda)=\mathcal N(x_n \mid \mu,\lambda^{-1}),
+\]
+\[
+p(\mu,\lambda)=
+\mathcal N(\mu \mid m_0,(\beta_0\lambda)^{-1})
+\mathrm{Gamm}(\lambda \mid a_0,b_0).
+\]
+
+Требуется, используя факторизацию
+\[
+q(\mu)q(\lambda)\approx p(\mu,\lambda \mid X),
+\]
+получить вариационные обновления $q(\mu)$ и $q(\lambda)$.
+
+\subsection*{Решение}
+
+Используем mean-field формулу:
+\[
+\log q_j(z_j)
+=
+\mathbb E_{q(Z_{\neq j})}\log p(X,Z)+\mathrm{Const}.
+\]
+
+В нашем случае:
+\[
+\log q(\mu)=\mathbb E_{q(\lambda)}\log p(X,\mu,\lambda)+\mathrm{Const},
+\]
+\[
+\log q(\lambda)=\mathbb E_{q(\mu)}\log p(X,\mu,\lambda)+\mathrm{Const}.
+\]
+
+\subsubsection*{1) Логарифм полной модели}
+
+С точностью до констант:
+\[
+\log p(X,\mu,\lambda)
+=
+\left(a_0+\frac{N+1}{2}-1\right)\log\lambda
+-
+\lambda
+\left[
+b_0
++
+\frac12\sum_{n=1}^N (x_n-\mu)^2
++
+\frac{\beta_0}{2}(\mu-m_0)^2
+\right].
+\]
+
+\subsubsection*{2) Обновление $q(\mu)$}
+
+Оставляем члены, зависящие от $\mu$:
+\[
+\log q(\mu)
+=
+-\frac{\mathbb E[\lambda]}{2}
+\left[
+\sum_{n=1}^N (x_n-\mu)^2
++
+\beta_0(\mu-m_0)^2
+\right]
++\mathrm{Const}.
+\]
+
+Раскрывая квадраты и собирая по $\mu$, получаем нормальное распределение:
+\[
+\boxed{
+q(\mu)=\mathcal N(\mu \mid m_N,s_N^2)
+}
+\]
+
+где
+\[
+\boxed{
+m_N=
+\frac{\sum_{n=1}^N x_n+\beta_0 m_0}{N+\beta_0}
+}
+\]
+
+\[
+\boxed{
+s_N^2=
+\frac{1}{(N+\beta_0)\mathbb E_{q(\lambda)}[\lambda]}
+}
+\]
+
+\subsubsection*{3) Обновление $q(\lambda)$}
+
+Оставляем члены, зависящие от $\lambda$:
+\[
+\log q(\lambda)
+=
+\left(a_0+\frac{N+1}{2}-1\right)\log\lambda
+-
+\lambda
+\mathbb E_{q(\mu)}
+\left[
+b_0
++
+\frac12\sum_{n=1}^N (x_n-\mu)^2
++
+\frac{\beta_0}{2}(\mu-m_0)^2
+\right]
++\mathrm{Const}.
+\]
+
+Это гамма-распределение:
+\[
+\boxed{
+q(\lambda)=\mathrm{Gamm}(\lambda \mid a_N,b_N)
+}
+\]
+
+где
+\[
+\boxed{
+a_N=a_0+\frac{N+1}{2}
+}
+\]
+
+Для вычисления $b_N$ используем:
+\[
+\mathbb E[(x_n-\mu)^2]=(x_n-m_N)^2+s_N^2,
+\]
+\[
+\mathbb E[(\mu-m_0)^2]=(m_N-m_0)^2+s_N^2.
+\]
+
+Тогда:
+\[
+\boxed{
+b_N=
+b_0
++
+\frac12\sum_{n=1}^N (x_n-m_N)^2
++
+\frac{\beta_0}{2}(m_N-m_0)^2
++
+\frac{N+\beta_0}{2}s_N^2
+}
+\]
+
+\subsubsection*{4) Итог}
+
+Итерационные обновления имеют вид:
+\[
+q(\mu)=\mathcal N(\mu \mid m_N,s_N^2),
+\quad
+q(\lambda)=\mathrm{Gamm}(\lambda \mid a_N,b_N),
+\]
+
+где
+\[
+m_N=\frac{\sum x_n+\beta_0 m_0}{N+\beta_0},
+\quad
+s_N^2=\frac{1}{(N+\beta_0)\mathbb E[\lambda]},
+\]
+
+\[
+a_N=a_0+\frac{N+1}{2},
+\]
+
+\[
+b_N=
+b_0
++
+\frac12\sum (x_n-m_N)^2
++
+\frac{\beta_0}{2}(m_N-m_0)^2
++
+\frac{N+\beta_0}{2}s_N^2.
+\]
+
+При этом
+\[
+\mathbb E_{q(\lambda)}[\lambda]=\frac{a_N}{b_N}.
+\]
+
+\end{document}

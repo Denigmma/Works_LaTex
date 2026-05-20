@@ -1,0 +1,238 @@
+% !TeX program = xelatex
+\documentclass[12pt,a4paper]{article}
+
+% Поля
+\usepackage{geometry}
+\geometry{margin=1.5cm}
+
+% Язык + шрифты (XeLaTeX)
+\usepackage{fontspec}
+\setmainfont{Times New Roman}
+\usepackage{polyglossia}
+\setdefaultlanguage{russian}
+
+% Математика
+\usepackage{amsmath,amssymb,mathtools}
+\usepackage{bm}
+
+% Таблицы
+\usepackage{booktabs}
+
+% Гиперссылки
+\usepackage{hyperref}
+\hypersetup{
+  unicode=true,
+  colorlinks=true,
+  linkcolor=black,
+  urlcolor=blue,
+  citecolor=black,
+  pdftitle={Домашнее задание по предмету Байесовские методы}
+}
+
+% Операторы
+\DeclareMathOperator{\Var}{Var}
+\DeclareMathOperator{\Cov}{Cov}
+\DeclareMathOperator{\Med}{Med}
+\DeclareMathOperator{\Mode}{Mode}
+\DeclareMathOperator{\E}{\mathbb{E}}
+
+\title{\textbf{Домашнее задание №8\\ по предмету Байесовские методы}}
+\author{Денис Мурадян}
+\date{\today}
+
+\begin{document}
+
+\maketitle
+
+\section*{Задача}
+
+\subsection*{Условие}
+
+Рассматривается схема Гиббса для трёхмерного распределения $p(x,y,z)$:
+\[
+\hat x \sim p(x \mid y,z), \quad
+\hat y \sim p(y \mid \hat x,z), \quad
+\hat z \sim p(z \mid \hat x,\hat y).
+\]
+
+Переходная плотность:
+\[
+q(\hat x,\hat y,\hat z \mid x,y,z)
+=
+p(\hat x \mid y,z)\,
+p(\hat y \mid \hat x,z)\,
+p(\hat z \mid \hat x,\hat y).
+\]
+
+Требуется:
+\begin{enumerate}
+\item Показать, что $p(x,y,z)$ является инвариантным распределением.
+\item Показать, что в алгоритме Метрополиса–Хастингса с таким предложением вероятность принятия равна $1$.
+\end{enumerate}
+
+\subsection*{Решение}
+
+\subsubsection*{1) Инвариантность распределения}
+
+Проверим определение инвариантности:
+\[
+\int p(x,y,z)\,
+q(\hat x,\hat y,\hat z \mid x,y,z)\,dx\,dy\,dz
+=
+p(\hat x,\hat y,\hat z).
+\]
+
+Подставим переходную плотность:
+\[
+\int p(x,y,z)
+p(\hat x \mid y,z)
+p(\hat y \mid \hat x,z)
+p(\hat z \mid \hat x,\hat y)
+\,dx\,dy\,dz.
+\]
+
+Интегрируем по $x$:
+\[
+\int p(x,y,z)\,dx = p(y,z).
+\]
+
+Получаем:
+\[
+\int p(y,z)
+p(\hat x \mid y,z)
+p(\hat y \mid \hat x,z)
+p(\hat z \mid \hat x,\hat y)
+\,dy\,dz.
+\]
+
+Используем:
+\[
+p(y,z)p(\hat x \mid y,z)=p(\hat x,y,z),
+\]
+
+\[
+\int p(\hat x,y,z)
+p(\hat y \mid \hat x,z)
+p(\hat z \mid \hat x,\hat y)
+\,dy\,dz.
+\]
+
+Интегрируем по $y$:
+\[
+\int p(\hat x,y,z)\,dy = p(\hat x,z).
+\]
+
+Получаем:
+\[
+\int p(\hat x,z)
+p(\hat y \mid \hat x,z)
+p(\hat z \mid \hat x,\hat y)
+\,dz.
+\]
+
+Используем:
+\[
+p(\hat x,z)p(\hat y \mid \hat x,z)=p(\hat x,\hat y,z),
+\]
+
+\[
+\int p(\hat x,\hat y,z)
+p(\hat z \mid \hat x,\hat y)
+\,dz.
+\]
+
+Интегрируем по $z$:
+\[
+\int p(\hat x,\hat y,z)\,dz = p(\hat x,\hat y).
+\]
+
+Следовательно:
+\[
+p(\hat x,\hat y)p(\hat z \mid \hat x,\hat y)
+=
+p(\hat x,\hat y,\hat z).
+\]
+
+Таким образом,
+\[
+\boxed{
+p(x,y,z)
+\text{ является инвариантным распределением.}
+}
+\]
+
+\subsubsection*{2) Вероятность принятия в MH}
+
+Рассмотрим обновление, например, переменной $x$:
+\[
+\hat x \sim p(x \mid y,z).
+\]
+
+В алгоритме Метрополиса–Хастингса:
+\[
+A(x,\hat x)
+=
+\min\left(
+1,
+\frac{
+p(\hat x,y,z)\,q(x \mid \hat x,y,z)
+}{
+p(x,y,z)\,q(\hat x \mid x,y,z)
+}
+\right).
+\]
+
+В схеме Гиббса:
+\[
+q(\hat x \mid x,y,z)=p(\hat x \mid y,z),
+\quad
+q(x \mid \hat x,y,z)=p(x \mid y,z).
+\]
+
+Подставим:
+\[
+A(x,\hat x)
+=
+\min\left(
+1,
+\frac{
+p(\hat x,y,z)p(x \mid y,z)
+}{
+p(x,y,z)p(\hat x \mid y,z)
+}
+\right).
+\]
+
+Используем:
+\[
+p(\hat x,y,z)=p(\hat x \mid y,z)p(y,z),
+\quad
+p(x,y,z)=p(x \mid y,z)p(y,z).
+\]
+
+Тогда:
+\[
+A(x,\hat x)
+=
+\min\left(
+1,
+\frac{
+p(\hat x \mid y,z)p(y,z)p(x \mid y,z)
+}{
+p(x \mid y,z)p(y,z)p(\hat x \mid y,z)
+}
+\right)
+=
+\min(1,1)=1.
+\]
+
+Аналогично для $y$ и $z$.
+
+Следовательно,
+\[
+\boxed{
+\text{вероятность принятия равна } 1 \ (\text{то есть }100\%).
+}
+\]
+
+\end{document}

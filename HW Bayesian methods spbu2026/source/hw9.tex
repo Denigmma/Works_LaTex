@@ -1,0 +1,203 @@
+% !TeX program = xelatex
+\documentclass[12pt,a4paper]{article}
+
+% Поля
+\usepackage{geometry}
+\geometry{margin=1.5cm}
+
+% Язык + шрифты (XeLaTeX)
+\usepackage{fontspec}
+\setmainfont{Times New Roman}
+\usepackage{polyglossia}
+\setdefaultlanguage{russian}
+
+% Математика
+\usepackage{amsmath,amssymb,mathtools}
+\usepackage{bm}
+
+% Таблицы
+\usepackage{booktabs}
+
+% Гиперссылки
+\usepackage{hyperref}
+\hypersetup{
+  unicode=true,
+  colorlinks=true,
+  linkcolor=black,
+  urlcolor=blue,
+  citecolor=black,
+  pdftitle={Домашнее задание по предмету Байесовские методы}
+}
+
+% Операторы
+\DeclareMathOperator{\Var}{Var}
+\DeclareMathOperator{\Cov}{Cov}
+\DeclareMathOperator{\Med}{Med}
+\DeclareMathOperator{\Mode}{Mode}
+\DeclareMathOperator{\E}{\mathbb{E}}
+
+\title{\textbf{Домашнее задание №9\\ по предмету Байесовские методы}}
+\author{Денис Мурадян}
+\date{\today}
+
+\begin{document}
+
+\maketitle
+
+\section*{Задача}
+
+\subsection*{Условие}
+
+Рассматривается одномерная регрессия с гауссовским процессом без шума:
+\[
+f(x)\sim GP(0,K(x,x')),
+\]
+где используется RBF-ядро:
+\[
+K(x,x')=\exp\left(-\frac{(x-x')^2}{2}\right).
+\]
+
+Даны обучающие точки:
+\[
+x_1=0,\quad f(x_1)=0,
+\qquad
+x_2=2,\quad f(x_2)=1.
+\]
+
+Требуется найти предиктивное распределение в точке $x_*=1$:
+\[
+p(f(x_*)\mid f(x_1),f(x_2)).
+\]
+
+\subsection*{Решение}
+
+По формуле для GP-регрессии без шума:
+\[
+p(f(x_*)\mid \bar f)=\mathcal N(f(x_*)\mid m(x_*),s^2(x_*)),
+\]
+где
+\[
+m(x_*)=k^T C^{-1}\bar f,
+\qquad
+s^2(x_*)=K(x_*,x_*)-k^T C^{-1}k.
+\]
+
+\subsubsection*{1) Матрица ковариаций $C$}
+
+\[
+C=
+\begin{pmatrix}
+K(0,0) & K(0,2)\\
+K(2,0) & K(2,2)
+\end{pmatrix}
+=
+\begin{pmatrix}
+1 & e^{-2}\\
+e^{-2} & 1
+\end{pmatrix}.
+\]
+
+\subsubsection*{2) Вектор $k$}
+
+\[
+k=
+\begin{pmatrix}
+K(0,1)\\
+K(2,1)
+\end{pmatrix}
+=
+\begin{pmatrix}
+e^{-1/2}\\
+e^{-1/2}
+\end{pmatrix}.
+\]
+
+\subsubsection*{3) Обратная матрица}
+
+\[
+C^{-1}
+=
+\frac{1}{1-e^{-4}}
+\begin{pmatrix}
+1 & -e^{-2}\\
+-e^{-2} & 1
+\end{pmatrix}.
+\]
+
+\subsubsection*{4) Математическое ожидание}
+
+\[
+m(x_*)=k^T C^{-1}\bar f,
+\qquad
+\bar f=
+\begin{pmatrix}
+0\\
+1
+\end{pmatrix}.
+\]
+
+\[
+C^{-1}\bar f
+=
+\frac{1}{1-e^{-4}}
+\begin{pmatrix}
+-e^{-2}\\
+1
+\end{pmatrix}.
+\]
+
+\[
+m(x_*)
+=
+\frac{e^{-1/2}(1-e^{-2})}{1-e^{-4}}
+=
+\frac{e^{-1/2}}{1+e^{-2}}.
+\]
+
+\subsubsection*{5) Дисперсия}
+
+\[
+s^2(x_*)=K(1,1)-k^T C^{-1}k.
+\]
+
+\[
+K(1,1)=1.
+\]
+
+\[
+k^T C^{-1}k
+=
+\frac{2e^{-1}}{1+e^{-2}}.
+\]
+
+\[
+s^2(x_*)
+=
+1-\frac{2e^{-1}}{1+e^{-2}}.
+\]
+
+\subsubsection*{6) Ответ}
+
+\[
+\boxed{
+p(f(x_*)\mid f(x_1),f(x_2))
+=
+\mathcal N\left(
+f(x_*)\mid
+\frac{e^{-1/2}}{1+e^{-2}},
+\;
+1-\frac{2e^{-1}}{1+e^{-2}}
+\right)
+}
+\]
+
+Численно:
+\[
+\boxed{
+p(f(1)\mid f(0)=0,f(2)=1)
+\approx
+\mathcal N(0.5344,\;0.3519)
+}
+\]
+
+\end{document}
