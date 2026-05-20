@@ -1,0 +1,464 @@
+\documentclass[aspectratio=1610,12pt]{beamer}
+
+% Русский язык и шрифты
+\usepackage[T2A]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[russian]{babel}
+\usepackage{cmap}
+
+% Математика и графика
+\usepackage{amsmath,amssymb,mathtools}
+\usepackage{graphicx}
+\graphicspath{{./}{./figures/}}
+
+% Таблицы
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{makecell}
+
+% Ссылки
+\usepackage{hyperref}
+\hypersetup{
+  unicode=true,
+  pdfauthor={Д. С. Мурадян, О. А. Шутько, Ф. В. Бушмелев}
+}
+
+% Оформление beamer
+\usetheme{Madrid}
+\usecolortheme{default}
+\usefonttheme{serif}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{footline}[frame number]
+
+\title[Адаптивный LLM-парсинг]{
+Адаптивная система парсинга веб-ресурсов\\
+на основе больших языковых моделей\\
+с использованием семантического кэширования
+}
+
+\author[Мурадян Д. С.]{Д. С. Мурадян, О. А. Шутько, Ф. В. Бушмелев}
+\institute{}
+\date{}
+
+\newcommand{\TitleAuthorBlock}[3]{%
+  \begin{minipage}[t]{0.31\textwidth}
+    \raggedright
+    \noindent
+    \raisebox{0.45em}{%
+      \begin{minipage}[t]{2.2pt}
+        {\usebeamercolor[fg]{structure}\rule{2.2pt}{5.05em}}
+      \end{minipage}%
+    }%
+    \hspace{0.6em}%
+    \begin{minipage}[t]{\dimexpr\linewidth-2.2pt-0.6em\relax}
+      \raggedright
+      {\normalsize\bfseries #1\par}
+      #2
+      \vspace{0.25em}
+      {\scriptsize\color{black!65}#3\par}
+    \end{minipage}
+  \end{minipage}%
+}
+
+\setbeamertemplate{title page}{%
+  \vbox{}
+  \vfill
+  \begingroup
+    \centering
+
+    % Название выводится стандартным шаблоном beamer
+    \usebeamertemplate{title}
+
+    \vspace{0.75em}
+
+    {\small
+    XXIX Международная конференция по мягким вычислениям и измерениям (SCM2026)\par}
+
+    \vspace{3em}
+
+    \begin{minipage}{0.96\textwidth}
+      \TitleAuthorBlock
+        {Д. С. Мурадян}
+        {{\scriptsize\normalfont\color{black!65}(докладчик)\par}}
+        {Санкт-Петербургский государственный университет}
+      \hfill
+      \TitleAuthorBlock
+        {О. А. Шутько}
+        {}
+        {ФГБУН «Санкт-Петербургский Федеральный исследовательский центр Российской академии наук»}
+      \hfill
+      \TitleAuthorBlock
+        {Ф. В. Бушмелев}
+        {}
+        {ФГБУН «Санкт-Петербургский Федеральный исследовательский центр Российской академии наук»}
+    \end{minipage}
+
+  \endgroup
+  \vfill
+}
+
+\begin{document}
+
+\begin{frame}[plain,noframenumbering]
+  \titlepage
+\end{frame}
+
+
+
+
+\begin{frame}{Введение: веб-ресурсы как источник данных}
+
+\begin{block}{Задача}
+Автоматизированное извлечение данных из веб-ресурсов по пользовательскому запросу.
+\end{block}
+
+\vspace{0.6em}
+
+\begin{itemize}
+  \item веб-страницы как источник данных для анализа и мониторинга;
+  \item статические и динамические способы формирования страниц;
+  \item высокая вариативность HTML-структур;
+  \item необходимость извлекать конкретную информацию;
+  \item требование к формату ответа со стороны пользователя.
+\end{itemize}
+
+\vspace{0.6em}
+
+\begin{block}{Наблюдение}
+Для разных сайтов и разных запросов требуются разные сценарии извлечения данных.
+\end{block}
+
+\end{frame}
+
+% ---------------------------------------------------------
+
+\begin{frame}{Существующие решения и их недостатки}
+
+\small
+
+\begin{tabularx}{\linewidth}{
+>{\raggedright\arraybackslash}p{0.28\linewidth}
+>{\raggedright\arraybackslash}X
+>{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Подход} & \textbf{Как работает} & \textbf{Недостаток} \\
+\midrule
+Ручной парсер &
+Правила и селекторы под конкретную страницу &
+Ломается при изменении верстки \\
+
+\addlinespace
+
+Прямое LLM-извлечение &
+Модель сразу формирует ответ по содержимому страницы &
+Нет переиспользуемого парсера \\
+
+\addlinespace
+
+Универсальные правила &
+Общая очистка и обработка HTML &
+Слабо учитывают запрос пользователя \\
+\bottomrule
+\end{tabularx}
+
+\vspace{1em}
+
+\begin{block}{Ключевая проблема}
+Отсутствует единый самонастраивающийся механизм: ручной код требует поддержки и не адаптирован под произвольный запрос пользователя.
+\end{block}
+
+\end{frame}
+
+% ---------------------------------------------------------
+
+\begin{frame}{Предлагаемый LLM-подход}
+
+\begin{block}{Идея решения}
+Использовать LLM для адаптивного извлечения данных с веб-страниц под пользовательский запрос.
+\end{block}
+
+\vspace{0.8em}
+
+\begin{itemize}
+  \item анализ запроса пользователя и содержимого страницы;
+  \item поддержка прямого структурирования данных;
+  \item генерация скрипта парсера под конкретный запрос;
+  \item сохранение сгенерированных парсеров;
+  \item повторное использование при схожих запросах.
+\end{itemize}
+
+\vspace{0.8em}
+
+\begin{block}{Основная концепция}
+Не только получить ответ, но и сформировать переиспользуемый инструмент для извлечения данных.
+\end{block}
+
+\end{frame}
+
+% ---------------------------------------------------------
+
+\begin{frame}{Архитектура решения}
+
+\centering
+
+% общая схема архитектуры решения: входной URL и запрос, сбор страницы, очистка HTML,
+% ветки Structuring и Codegen, исполнение парсера, семантический кэш и выдача результата
+\includegraphics[width=0.93\linewidth]{images/architecture.png}
+
+\end{frame}
+
+% ---------------------------------------------------------
+
+\begin{frame}{Описание решения}
+
+\small
+
+\begin{columns}[T,totalwidth=\linewidth]
+
+\begin{column}{0.48\linewidth}
+\begin{block}{Подготовка страницы}
+\begin{itemize}
+  \item загрузка HTML;
+  \item рендеринг динамических страниц;
+  \item сокращение входного контекста;
+  \item удаление нерелевантных блоков.
+\end{itemize}
+\end{block}
+\end{column}
+
+\begin{column}{0.48\linewidth}
+\begin{block}{Режимы обработки}
+\begin{itemize}
+  \item \textbf{Structuring:} текст страницы $\rightarrow$ JSON;
+  \item \textbf{Codegen:} HTML-структура $\rightarrow$ код парсера;
+  \item разные стратегии очистки;
+  \item единый формат результата.
+\end{itemize}
+\end{block}
+\end{column}
+
+\end{columns}
+
+\vspace{0.8em}
+
+\begin{block}{Различие}
+Structuring работает с очищенным текстом, Codegen сохраняет элементы DOM-структуры для генерации парсера.
+\end{block}
+
+\end{frame}
+
+% ---------------------------------------------------------
+
+\begin{frame}{Принцип генерации парсера}
+
+\small
+
+\begin{columns}[T,totalwidth=\linewidth]
+
+\begin{column}{0.48\linewidth}
+\begin{block}{LLM 1: анализатор}
+\begin{itemize}
+  \item понимает запрос;
+  \item анализирует HTML;
+  \item выделяет релевантные блоки;
+  \item формирует инструкцию.
+\end{itemize}
+\end{block}
+\end{column}
+
+\begin{column}{0.48\linewidth}
+\begin{block}{LLM 2: генератор кода}
+\begin{itemize}
+  \item получает инструкцию;
+  \item пишет Python-парсер;
+  \item формирует вывод;
+  \item код исполняется системой.
+\end{itemize}
+\end{block}
+\end{column}
+
+\end{columns}
+
+\vspace{0.8em}
+
+\begin{block}{Зачем две модели?}
+Декомпозиция задачи повышает устойчивость: первая модель уточняет, что и где искать, вторая — реализует это в виде кода.
+\end{block}
+
+\end{frame}
+
+% ---------------------------------------------------------
+
+\begin{frame}{Семантическое кэширование парсеров}
+
+\small
+
+\begin{block}{Мотивация}
+Повторная генерация парсера через LLM увеличивает время ответа и вычислительные затраты.
+\end{block}
+
+\vspace{0.5em}
+
+\centering
+\begin{tabular}{c}
+\textbf{Новый запрос + URL} \\
+$\downarrow$ \\
+\textbf{Sentence-BERT embedding} \\
+$\downarrow$ \\
+\textbf{поиск похожих запросов в ChromaDB} \\
+$\downarrow$ \\
+\textbf{переиспользование парсера или генерация нового}
+\end{tabular}
+
+\vspace{0.8em}
+
+\begin{block}{Результат}
+Каждый успешный запуск пополняет базу переиспользуемых парсеров.
+\end{block}
+
+\end{frame}
+
+% ---------------------------------------------------------
+
+\begin{frame}{Экспериментальная постановка: LiveWeb-IE}
+
+\small
+
+\begin{block}{Benchmark}
+LiveWeb-IE: URL страницы, пользовательский запрос, ожидаемый формат и эталонный структурированный ответ.
+\end{block}
+
+\vspace{0.6em}
+
+\begin{itemize}
+  \item репрезентативное подмножество: \textbf{30 веб-страниц};
+  \item два типа задач: \textbf{Type II} и \textbf{Type IV};
+  \item охват: \textbf{6 предметных областей};
+  \item по 5 примеров в каждой области.
+\end{itemize}
+
+\vspace{0.6em}
+
+\begin{tabularx}{\linewidth}{>{\bfseries}p{0.1\linewidth} X}
+Type II & несколько атрибутов, по одному значению на каждый \\
+Type IV & несколько атрибутов, списки значений и повторяющиеся структуры \\
+\end{tabularx}
+
+\end{frame}
+
+% ---------------------------------------------------------
+
+\begin{frame}{Оценка качества и метрики}
+
+\small
+
+\begin{block}{Условия}
+\begin{itemize}
+  \item модель: \textbf{OpenAI GPT-5 nano};
+  \item ручная валидация с эталонной разметкой benchmark.
+\end{itemize}
+\end{block}
+
+\vspace{0.6em}
+
+\begin{columns}[T,totalwidth=\linewidth]
+
+\begin{column}{0.48\linewidth}
+\begin{block}{Время}
+\begin{itemize}
+  \item Codegen cold;
+  \item Codegen warm;
+  \item Structuring.
+\end{itemize}
+\end{block}
+\end{column}
+
+\begin{column}{0.48\linewidth}
+\begin{block}{Качество}
+\begin{itemize}
+  \item field\_acc;
+  \item value\_acc;
+  \item overall.
+\end{itemize}
+\end{block}
+\end{column}
+
+\end{columns}
+
+\end{frame}
+
+% ---------------------------------------------------------
+
+\begin{frame}{Результаты: временные характеристики}
+
+\small
+
+\begin{table}
+\centering
+\begin{tabular}{lccc}
+\toprule
+\textbf{Показатель} & \textbf{Среднее} & \textbf{Медиана} & \textbf{Станд. откл.} \\
+\midrule
+Codegen cold, с & 72.9813 & 68.7252 & 19.5232 \\
+Codegen warm, с & 5.1183 & 3.8802 & 3.7434 \\
+Structuring, с  & 40.2525 & 27.5815 & 32.8363 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\vspace{1em}
+
+\begin{block}{Наблюдение}
+Запуск с кэшем быстрее первого запуска: \textbf{в 14 раз по среднему} и \textbf{в 18 раз по медиане}.
+\end{block}
+
+\end{frame}
+
+% ---------------------------------------------------------
+
+\begin{frame}{Результаты: Codegen vs Structuring}
+
+\centering
+
+% график сравнения качества Codegen и Structuring по метрике overall
+\includegraphics[width=0.92\linewidth]{images/codegen_vs_structuring_overall.png}
+
+\vspace{0.4em}
+
+\small
+\begin{block}{Попарное сравнение}
+\textbf{24 лучше} \quad / \quad \textbf{5 одинаково} \quad / \quad \textbf{1 хуже}
+\end{block}
+
+\end{frame}
+
+% ---------------------------------------------------------
+
+\begin{frame}{Результаты: качество извлечения в режиме Codegen}
+
+\centering
+
+% график средних и медианных значений field_acc, value_acc и overall для режима Codegen
+\includegraphics[width=0.9\linewidth]{images/codegen_quality_metrics_mean_median.png}
+
+\end{frame}
+
+% ---------------------------------------------------------
+
+\begin{frame}{Результаты: средние метрики по источникам}
+
+\centering
+
+% график средних значений field_acc, value_acc и overall по веб-источникам
+\includegraphics[width=0.92\linewidth]{images/quality_metrics_by_source_with_overall.png}
+
+\end{frame}
+
+
+
+\begin{frame}[plain,noframenumbering]
+\titlepage
+\end{frame}
+
+\end{document}
