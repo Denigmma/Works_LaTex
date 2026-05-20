@@ -1,0 +1,667 @@
+\documentclass[aspectratio=1610,12pt]{beamer}
+
+\usepackage[T2A]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[russian]{babel}
+\usepackage{cmap}
+
+\usepackage{amsmath,amssymb,mathtools}
+\usepackage{graphicx}
+\graphicspath{{./}{./figures/}}
+
+\usepackage{booktabs}
+\usepackage{array}
+
+\usepackage{hyperref}
+\hypersetup{unicode=true}
+
+\usetheme{Madrid}
+\usecolortheme{default}
+\usefonttheme{serif}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{footline}[frame number]
+
+\begin{document}
+
+\title[Контрастное обучение]{Контрастное обучение с жёсткими негативными примерами}
+\author[Мурадян Д. С.]{Мурадян Денис Степанович}
+\institute[СПбГУ, ММФ]{Санкт\mbox{-}Петербургский государственный университет\\
+Математико\mbox{-}механический факультет\\
+Искусственный интеллект и наука о данных\\[0.3em]
+Бакалавриат, 3 курс}
+\date{\number\year}
+
+\titlegraphic{\vspace{-1em}\includegraphics[height=1.2cm]{spbu_logo.png}}
+
+\begin{frame}[plain,noframenumbering]
+  \titlepage
+\end{frame}
+
+
+% ===================== SLIDE 1 =====================
+
+\begin{frame}{1. Мотивация: поиск по смыслу}
+\small
+
+\begin{exampleblock}{Пример из NLP / retrieval}
+\begin{tabular}{>{\bfseries}p{2.6cm}p{8.2cm}}
+Запрос: & Как восстановить пароль? \\
+Кандидат 1: & Забыл пароль, как войти? \\
+Кандидат 2: & Как изменить почту в аккаунте? \\
+Кандидат 3: & Рецепт пасты с сыром \\
+\end{tabular}
+\end{exampleblock}
+
+\vspace{0.7em}
+
+\begin{center}
+\[
+\text{объект } x
+\;\xrightarrow{\;f_{\theta}\;}\;
+\text{вектор } z
+\]
+\end{center}
+
+\vspace{0.5em}
+
+\begin{block}{Идея}
+Смысловая близость объектов должна перейти в геометрическую близость их векторов.
+\end{block}
+
+\end{frame}
+
+
+% ===================== SLIDE 2 =====================
+
+\begin{frame}{2. Задача: обучить пространство представлений}
+\small
+
+\begin{columns}
+\column{0.48\textwidth}
+
+\textbf{Обычная классификация:}
+\begin{itemize}
+  \item модель предсказывает метку класса;
+  \item важна граница между классами;
+  \item embedding — промежуточный результат.
+\end{itemize}
+
+\column{0.48\textwidth}
+
+\textbf{Обучение представлений:}
+\begin{itemize}
+  \item модель учит векторное пространство;
+  \item близость векторов имеет смысл;
+  \item удобно для поиска, кластеризации и рекомендаций.
+\end{itemize}
+
+\end{columns}
+
+\vspace{1em}
+
+\begin{center}
+\Large
+\[
+s(z_i,z_j) \text{ высока}
+\quad \Longleftrightarrow \quad
+x_i \text{ и } x_j \text{ похожи}
+\]
+\end{center}
+
+\end{frame}
+
+
+% ===================== SLIDE 3 =====================
+
+\begin{frame}{3. Контрастная постановка}
+\small
+
+\begin{block}{Три роли}
+\begin{itemize}
+  \item \textbf{Anchor} $a$ — объект, относительно которого считаем сходство.
+  \item \textbf{Positive} $p$ — объект, который должен быть близко к anchor.
+  \item \textbf{Negative} $n$ — объект, который должен быть далеко от anchor.
+\end{itemize}
+\end{block}
+
+\vspace{0.6em}
+
+\begin{center}
+\[
+z_a = f_{\theta}(a), \quad
+z_p = f_{\theta}(p), \quad
+z_n = f_{\theta}(n)
+\]
+
+\[
+s(z_a,z_p) \uparrow,
+\qquad
+s(z_a,z_n) \downarrow
+\]
+\end{center}
+
+\vspace{0.2em}
+
+% # Схема embedding space: anchor рядом с positive, negative дальше
+% \includegraphics[width=0.75\linewidth]{.png}
+
+\end{frame}
+
+
+% ===================== SLIDE 4 =====================
+
+\begin{frame}{4. Triplet Loss: идея margin}
+\small
+
+\begin{center}
+\Large
+\[
+L =
+\max \left(0,\; d(a,p) - d(a,n) + \alpha \right)
+\]
+\end{center}
+
+\vspace{0.4em}
+
+\begin{itemize}
+  \item $d(a,p)$ — расстояние от anchor до positive;
+  \item $d(a,n)$ — расстояние от anchor до negative;
+  \item $\alpha$ — margin, минимальный желаемый отступ.
+\end{itemize}
+
+\vspace{0.7em}
+
+\begin{alertblock}{Ключевой момент}
+Если negative уже далеко, вклад в обучение почти исчезает.
+Если negative слишком близко, модель получает полезный штраф.
+\end{alertblock}
+
+\end{frame}
+
+
+% ===================== SLIDE 5 =====================
+
+\begin{frame}{5. InfoNCE / NT-Xent: обучение на batch}
+\small
+
+\begin{block}{Batch-wise contrastive loss}
+\[
+L_i =
+-\log
+\frac{
+\exp(s(z_i,z_j)/\tau)
+}{
+\sum\limits_{k \neq i} \exp(s(z_i,z_k)/\tau)
+}
+\]
+\end{block}
+
+\vspace{0.4em}
+
+\begin{itemize}
+  \item $z_i$ — anchor;
+  \item $z_j$ — positive;
+  \item остальные $z_k$ в знаменателе — конкурирующие примеры;
+  \item $\tau$ — temperature, регулирует резкость softmax.
+\end{itemize}
+
+\vspace{0.4em}
+
+\begin{block}{Пример}
+В SimCLR positive — две аугментации одного объекта, а остальные элементы batch используются как negatives.
+\end{block}
+
+\end{frame}
+
+
+% ===================== SLIDE 6 =====================
+
+\begin{frame}{6. Где появляются hard negatives}
+\small
+
+\begin{center}
+\Large
+\[
+\sum\limits_{k \neq i}
+\exp(s(z_i,z_k)/\tau)
+\]
+\end{center}
+
+\vspace{0.5em}
+
+\begin{columns}
+\column{0.48\textwidth}
+\begin{block}{Easy negative}
+\[
+s(z_i,z_k) \text{ низкая}
+\]
+\[
+\exp(s(z_i,z_k)/\tau) \text{ мала}
+\]
+Почти не влияет на loss.
+\end{block}
+
+\column{0.48\textwidth}
+\begin{alertblock}{Hard negative}
+\[
+s(z_i,z_k) \text{ высокая}
+\]
+\[
+\exp(s(z_i,z_k)/\tau) \text{ велика}
+\]
+Сильно влияет на gradient.
+\end{alertblock}
+\end{columns}
+
+\vspace{0.6em}
+
+\[
+n^* = \arg\max_{n \in N(i)} s(z_i,z_n)
+\]
+
+\end{frame}
+
+
+% ===================== SLIDE 7 =====================
+
+\begin{frame}{7. Информативность и риск}
+\small
+
+\begin{center}
+\[
+\text{easy negatives}
+\quad \longrightarrow \quad
+\text{informative hard negatives}
+\quad \longrightarrow \quad
+\text{false negatives}
+\]
+\end{center}
+
+\vspace{0.7em}
+
+\begin{columns}
+\column{0.32\textwidth}
+\begin{block}{Easy}
+Далеко от anchor.
+Слабый обучающий сигнал.
+\end{block}
+
+\column{0.32\textwidth}
+\begin{block}{Informative hard}
+Близко к anchor, но действительно negative.
+Полезный сигнал.
+\end{block}
+
+\column{0.32\textwidth}
+\begin{alertblock}{False negative}
+Семантически близок к anchor, но ошибочно отталкивается.
+\end{alertblock}
+\end{columns}
+
+\vspace{0.8em}
+
+\begin{center}
+\textbf{Задача: выбрать достаточно сложные, но не ошибочные negatives.}
+\end{center}
+
+\end{frame}
+
+
+% ===================== SLIDE 8 =====================
+
+\begin{frame}{8. Стратегии выбора hard negatives}
+\scriptsize
+
+\begin{table}
+\centering
+\begin{tabular}{
+>{\raggedright\arraybackslash}p{3.0cm}
+>{\raggedright\arraybackslash}p{4.5cm}
+>{\raggedright\arraybackslash}p{3.8cm}
+}
+\toprule
+\textbf{Подход} & \textbf{Идея} & \textbf{Комментарий} \\
+\midrule
+
+Batch mining
+& искать самые близкие negatives внутри batch
+& просто, но мало кандидатов \\
+
+Semi-hard mining
+& брать negative, который нарушает margin, но не является самым близким
+& снижает риск шума \\
+
+Memory queue
+& хранить embeddings из прошлых batch-ей
+& больше кандидатов для сравнения \\
+
+Hard negative sampling
+& смещать выбор в сторону сложных negatives
+& нужен контроль false negatives \\
+
+\bottomrule
+\end{tabular}
+\end{table}
+
+\vspace{0.6em}
+
+\begin{block}{Примеры}
+FaceNet использует online triplet mining; MoCo строит большую очередь негативных ключей.
+\end{block}
+
+\end{frame}
+
+
+% ===================== SLIDE 9 =====================
+
+\begin{frame}{9. Hard Negative Mixing}
+\small
+
+\begin{block}{Обычный mining}
+Ищем сложные негативные примеры среди уже существующих объектов.
+\end{block}
+
+\vspace{0.6em}
+
+\begin{block}{Mixing}
+Создаём более сложный negative в пространстве признаков:
+\[
+\tilde{z}_n =
+\lambda z_{n_1}
++
+(1-\lambda) z_{n_2}
+\]
+\end{block}
+
+\vspace{0.7em}
+
+\begin{center}
+\textbf{Идея: не просто увеличить число negatives, а сделать их более информативными.}
+\end{center}
+
+\end{frame}
+
+
+% ===================== SLIDE 10 =====================
+
+\begin{frame}{10. Риск ложных негативных примеров}
+\small
+
+\begin{exampleblock}{Пример}
+\begin{tabular}{>{\bfseries}p{3.2cm}p{7.3cm}}
+Anchor: & Как поменять пароль? \\
+False negative: & Как изменить пароль? \\
+\end{tabular}
+\end{exampleblock}
+
+\vspace{0.8em}
+
+\begin{center}
+\[
+\begin{gathered}
+\text{false negative отталкивается}
+\Rightarrow
+\text{близкие по смыслу объекты расходятся} \\
+\Rightarrow
+\text{embedding space ухудшается}
+\end{gathered}
+\]
+\end{center}
+
+\vspace{0.8em}
+
+\begin{alertblock}{Вывод}
+Hard negative mining полезен только при контроле ложных негативных примеров.
+\end{alertblock}
+
+\end{frame}
+
+
+% ===================== SLIDE 11 =====================
+
+\begin{frame}{11. Практическая реализация}
+\footnotesize
+
+\begin{block}{Цель эксперимента}
+\vspace{-0.2em}
+Проверить, помогает ли добавление hard negatives лучше отделять похожие недубликаты от настоящих дубликатов.
+\vspace{-0.15em}
+\end{block}
+
+\vspace{-0.9em}
+
+\begin{columns}[T]
+
+% ================= LEFT COLUMN =================
+\column{0.49\textwidth}
+
+\begin{block}{Данные и модель}
+\vspace{-0.35em}
+
+\begin{itemize}
+  \setlength{\itemsep}{0.18em}
+  \setlength{\topsep}{0em}
+
+  \item датасет: Quora Question Pairs;
+  \item пары вопросов: positive, negative, hard negative;
+  \item embedding-и: MiniLM, размерность $384$;
+  \item обучаемая часть:
+
+  MLP-проекция $384 \rightarrow 256 \rightarrow 64$;
+
+  \item loss: pairwise contrastive loss.
+\end{itemize}
+
+\vspace{-0.25em}
+\end{block}
+
+% ================= RIGHT COLUMN =================
+\column{0.49\textwidth}
+
+\begin{block}{Что сравниваем}
+\vspace{-0.35em}
+
+\begin{enumerate}
+  \setlength{\itemsep}{0.2em}
+  \setlength{\topsep}{0em}
+
+  \item MiniLM baseline без обучения;
+
+  \item Easy-negative model:
+
+  positive + обычные negative;
+
+  \item Hard-negative model:
+
+  positive + обычные negative + hard negative.
+\end{enumerate}
+
+\vspace{-0.2em}
+\end{block}
+
+\vspace{-0.25em}
+
+\begin{block}{Что измеряем}
+\vspace{-0.35em}
+
+\begin{itemize}
+  \setlength{\itemsep}{0.02em}
+  \setlength{\topsep}{0em}
+  \setlength{\parsep}{0em}
+  \setlength{\parskip}{0em}
+
+  \item ROC-AUC, F1-score;
+  \item Hard ROC-AUC;
+  \item HardNeg Rejection;
+  \item Similarity Gap.
+\end{itemize}
+
+\vspace{-0.3em}
+\end{block}
+
+\end{columns}
+
+\end{frame}
+
+
+% ===================== SLIDE 12 =====================
+
+\begin{frame}{12. Результаты эксперимента}
+\scriptsize
+
+\begin{columns}[T]
+
+\column{0.43\textwidth}
+
+\centering
+
+% График средней cosine similarity по типам пар:
+% positive / negative / hard negative для MiniLM, Easy-negative и Hard-negative model.
+\includegraphics[width=\linewidth]{mean_similarity_by_pair_type.png}
+
+\vspace{0.5em}
+
+\begin{block}{Что важно на графике}
+Hard-negative model сохраняет высокую similarity для positive-пар, но заметно снижает similarity для hard negatives.
+\end{block}
+
+\column{0.55\textwidth}
+
+\tiny
+\setlength{\tabcolsep}{3pt}
+
+\begin{table}
+\centering
+\resizebox{\linewidth}{!}{
+\begin{tabular}{lccccc}
+\toprule
+\textbf{Model} &
+\textbf{ROC-AUC} &
+\textbf{F1} &
+\textbf{Hard AUC} &
+\textbf{HN Rej.} &
+\textbf{Gap}
+\\
+\midrule
+
+MiniLM
+& 0.837
+& 0.667
+& 0.674
+& 0.000
+& 0.036
+\\
+
+Easy-neg.
+& 0.872
+& 0.683
+& 0.745
+& 0.478
+& 0.045
+\\
+
+\textbf{Hard-neg.}
+& \textbf{0.898}
+& \textbf{0.722}
+& \textbf{0.801}
+& \textbf{0.705}
+& \textbf{0.148}
+\\
+
+\bottomrule
+\end{tabular}
+}
+\end{table}
+
+\vspace{0.3em}
+
+\begin{block}{Главный результат}
+Добавление hard negatives улучшило не только общие метрики, но и качество на сложных отрицательных парах.
+\end{block}
+
+\vspace{0.2em}
+
+\begin{itemize}
+  \item HardNeg Rejection: $0.478 \rightarrow 0.705$;
+  \item Similarity Gap: $0.045 \rightarrow 0.148$;
+  \item Hard ROC-AUC: $0.745 \rightarrow 0.801$.
+\end{itemize}
+
+\end{columns}
+
+\end{frame}
+
+
+% ===================== SLIDE 13 =====================
+
+\begin{frame}{13. Итог}
+\small
+
+\begin{center}
+\Large
+\[
+\text{quality of contrastive learning}
+\neq
+\text{only positive pairs}
+\]
+\[
+\text{quality also depends on negative sampling}
+\]
+\end{center}
+
+\vspace{0.7em}
+
+\begin{block}{Основные выводы}
+\begin{enumerate}
+  \item Контрастное обучение формирует геометрию embedding-пространства.
+  \item Вклад negative зависит от его similarity с anchor.
+  \item Hard negatives дают более сильный обучающий сигнал.
+  \item Без контроля false negatives hard negative mining может навредить.
+\end{enumerate}
+\end{block}
+
+\end{frame}
+
+
+% ===================== SLIDE 14 =====================
+
+\begin{frame}{14. Основные источники}
+\scriptsize
+
+\begin{thebibliography}{99}
+
+\bibitem{simclr}
+T. Chen, S. Kornblith, M. Norouzi, G. Hinton.
+\newblock \textit{A Simple Framework for Contrastive Learning of Visual Representations}.
+\newblock ICML, 2020.
+
+\bibitem{moco}
+K. He, H. Fan, Y. Wu, S. Xie, R. Girshick.
+\newblock \textit{Momentum Contrast for Unsupervised Visual Representation Learning}.
+\newblock CVPR, 2020.
+
+\bibitem{supcon}
+P. Khosla et al.
+\newblock \textit{Supervised Contrastive Learning}.
+\newblock NeurIPS, 2020.
+
+\bibitem{facenet}
+F. Schroff, D. Kalenichenko, J. Philbin.
+\newblock \textit{FaceNet: A Unified Embedding for Face Recognition and Clustering}.
+\newblock CVPR, 2015.
+
+\bibitem{hnm}
+Y. Kalantidis et al.
+\newblock \textit{Hard Negative Mixing for Contrastive Learning}.
+\newblock NeurIPS, 2020.
+
+\bibitem{hns}
+J. Robinson, C.-Y. Chuang, S. Sra, S. Jegelka.
+\newblock \textit{Contrastive Learning with Hard Negative Samples}.
+\newblock ICLR, 2021.
+
+\end{thebibliography}
+
+\end{frame}
+
+\end{document}

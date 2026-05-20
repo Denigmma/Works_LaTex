@@ -1,0 +1,1033 @@
+\documentclass[14pt,a4paper]{extarticle}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T2A]{fontenc}
+\usepackage[russian]{babel}
+
+\usepackage{geometry}
+\geometry{
+    left=30mm,
+    right=15mm,
+    top=20mm,
+    bottom=20mm
+}
+
+\usepackage{amsmath, amssymb}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{longtable}
+\usepackage{setspace}
+\usepackage{hyperref}
+
+\onehalfspacing
+\sloppy
+
+\begin{document}
+
+% ===================== TITLE PAGE =====================
+
+\begin{titlepage}
+\begin{center}
+
+Санкт-Петербургский государственный университет\\
+Математико-механический факультет\\
+Искусственный интеллект и наука о данных\\[3cm]
+
+{\Large \textbf{Контрастное обучение с жесткими негативными примерами}}\\[0.5cm]
+
+Отчет по докладу по дисциплине\\
+«Глубокое обучение»\\[3cm]
+
+\begin{flushright}
+Выполнил:\\
+Мурадян Денис Степанович\\
+Бакалавриат, 3 курс
+\end{flushright}
+
+\vfill
+
+Санкт-Петербург\\
+2026
+
+\end{center}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+% ===================== INTRODUCTION =====================
+
+\section*{Введение}
+\addcontentsline{toc}{section}{Введение}
+
+Во многих задачах глубокого обучения требуется не только предсказать метку объекта,
+но и построить его качественное векторное представление. Такое представление должно
+сохранять важную информацию об объекте и позволять сравнивать его с другими
+объектами. Это особенно важно в задачах поиска по смыслу, кластеризации,
+рекомендательных систем, распознавания лиц и анализа текстовых данных.
+
+Если два объекта похожи по смыслу, их векторы должны располагаться близко друг к
+другу. Если объекты различаются, расстояние между их векторами должно быть больше.
+Таким образом, задача обучения представлений состоит в построении такого
+embedding-пространства, в котором геометрическая близость соответствует смысловой
+близости исходных объектов.
+
+Одним из основных подходов к обучению таких пространств является контрастное
+обучение. Его идея заключается в том, что модель обучается сближать положительные
+пары объектов и отталкивать отрицательные пары. В отличие от обычной классификации,
+где модель напрямую оптимизирует предсказание класса, контрастное обучение
+формирует структуру пространства представлений.
+
+Качество такого обучения существенно зависит от выбора отрицательных примеров.
+Слишком простые отрицательные примеры обычно уже находятся далеко от anchor-объекта
+и дают слабый обучающий сигнал. Более полезными являются жесткие негативные
+примеры, или hard negatives. Это объекты, которые расположены близко к anchor в
+текущем embedding-пространстве, но при этом должны считаться отрицательными.
+
+Однако использование hard negatives связано с риском. Самые близкие отрицательные
+примеры могут оказаться ложными негативными примерами: формально они попадают
+в negatives, но по смыслу должны быть близки к anchor. Если модель будет активно
+отталкивать такие пары, структура embedding-пространства может ухудшиться.
+
+Цель данной работы --- рассмотреть основные принципы контрастного обучения,
+объяснить роль жестких негативных примеров и показать на практическом эксперименте,
+как добавление hard negatives влияет на качество embedding-пространства.
+
+% ===================== SECTION 1 =====================
+
+\section{Обучение представлений и контрастная постановка}
+
+\subsection{Embedding-пространство}
+
+Пусть имеется объект $x$ из некоторого пространства данных $X$. Задача обучения
+представлений состоит в построении отображения
+\[
+    f_\theta : X \rightarrow \mathbb{R}^{d},
+\]
+которое переводит объект в вектор:
+\[
+    z = f_\theta(x),
+\]
+где $z \in \mathbb{R}^{d}$ --- embedding объекта.
+
+В отличие от обычной классификации, где основной целью является предсказание
+метки класса, здесь важна сама геометрия пространства. Если объекты похожи, их
+embedding-и должны быть близки. Если объекты различаются, их embedding-и должны
+располагаться дальше друг от друга.
+
+Для сравнения embedding-ов часто используется косинусное сходство:
+\[
+    s(z_i, z_j) =
+    \frac{z_i^\top z_j}{\|z_i\|\|z_j\|}.
+\]
+Если векторы нормированы на единичную длину, то косинусное сходство совпадает со
+скалярным произведением:
+\[
+    s(z_i, z_j) = z_i^\top z_j.
+\]
+Нормировка embedding-ов часто применяется в контрастном обучении, поскольку она
+стабилизирует масштаб векторов и делает similarity более интерпретируемой.
+
+Также может использоваться евклидово расстояние:
+\[
+    d(z_i, z_j) = \|z_i - z_j\|_2.
+\]
+Для нормированных embedding-ов косинусное сходство и евклидово расстояние связаны:
+\[
+    \|z_i - z_j\|_2^2 = 2 - 2s(z_i,z_j).
+\]
+Следовательно, увеличение cosine similarity эквивалентно уменьшению расстояния между
+нормированными векторами.
+
+\subsection{Anchor, positive и negative examples}
+
+Контрастное обучение строится на сравнении объектов. Обычно выделяют три роли:
+\begin{itemize}
+    \item \textbf{anchor} $a$ --- объект, относительно которого считается сходство;
+    \item \textbf{positive} $p$ --- объект, который должен быть близок к anchor;
+    \item \textbf{negative} $n$ --- объект, который должен быть далек от anchor.
+\end{itemize}
+
+После применения encoder-а получаются embedding-и:
+\[
+    z_a = f_\theta(a), \qquad
+    z_p = f_\theta(p), \qquad
+    z_n = f_\theta(n).
+\]
+Обучение задает два требования:
+\[
+    s(z_a,z_p) \uparrow,
+    \qquad
+    s(z_a,z_n) \downarrow.
+\]
+То есть модель должна увеличивать similarity между anchor и positive и уменьшать
+similarity между anchor и negative.
+
+В self-supervised learning positive-пара может формироваться автоматически. Например,
+в SimCLR две разные аугментации одного изображения считаются положительной парой,
+а остальные элементы batch используются как negatives \cite{simclr}. В supervised-постановке
+positive и negative пары могут определяться по меткам классов.
+
+% ===================== SECTION 2 =====================
+
+\section{Основные функции потерь в контрастном обучении}
+
+\subsection{Triplet Loss}
+
+Одной из классических функций потерь для metric learning является Triplet Loss,
+использованный в FaceNet \cite{facenet}. Он работает с тройкой объектов:
+anchor, positive и negative.
+
+Идея состоит в том, чтобы anchor был ближе к positive, чем к negative, с некоторым
+запасом:
+\[
+    d(z_a,z_p) + \alpha < d(z_a,z_n),
+\]
+где $\alpha > 0$ --- margin.
+
+Функция потерь записывается так:
+\[
+    L_{\text{triplet}}
+    =
+    \max\left(0,\,
+    d(z_a,z_p) - d(z_a,z_n) + \alpha
+    \right).
+\]
+Если negative уже достаточно далеко, то
+\[
+    d(z_a,z_n) \geq d(z_a,z_p) + \alpha,
+\]
+и loss равен нулю. Такая тройка почти не влияет на обучение. Если negative находится
+слишком близко, loss становится положительным, и модель получает сигнал оттолкнуть
+его дальше от anchor.
+
+Из этой формулы видно, что выбор negative examples принципиально важен. Если
+negative слишком простой, он не дает полезного градиента. Если negative слишком
+сложный или ошибочно размеченный, он может ухудшить обучение.
+
+\subsection{Easy, hard и semi-hard negatives}
+
+В контексте Triplet Loss отрицательные примеры можно разделить на три группы.
+
+\textbf{Easy negative} --- это отрицательный пример, который уже находится достаточно
+далеко от anchor:
+\[
+    d(z_a,z_n) > d(z_a,z_p) + \alpha.
+\]
+Он не нарушает margin и почти не участвует в обучении.
+
+\textbf{Hard negative} --- это отрицательный пример, который находится слишком близко
+к anchor:
+\[
+    d(z_a,z_n) < d(z_a,z_p).
+\]
+Он дает сильный обучающий сигнал, но может быть опасен, особенно при наличии шума
+или ошибок разметки.
+
+\textbf{Semi-hard negative} --- это промежуточный случай:
+\[
+    d(z_a,z_p) < d(z_a,z_n) < d(z_a,z_p) + \alpha.
+\]
+Такой negative дальше от anchor, чем positive, но все еще нарушает margin. В FaceNet
+использование semi-hard negatives рассматривается как более стабильный вариант,
+чем выбор самых жестких отрицательных примеров \cite{facenet}.
+
+Данная идея важна и для практической части этой работы: hard negatives отбираются
+не из самого верхнего края similarity, а из контролируемого semi-hard диапазона.
+Это снижает риск попадания ложных негативных пар.
+
+\subsection{InfoNCE и NT-Xent Loss}
+
+В современных методах contrastive learning часто используется не одна тройка, а весь
+mini-batch. Например, SimCLR применяет NT-Xent loss --- normalized temperature-scaled
+cross entropy loss \cite{simclr}.
+
+Пусть в batch после аугментаций имеется $2N$ объектов. Для положительной пары
+$(i,j)$ loss записывается следующим образом:
+\[
+    \ell_{i,j}
+    =
+    - \log
+    \frac{
+        \exp(s(z_i,z_j)/\tau)
+    }{
+        \sum\limits_{k=1}^{2N}
+        \mathbf{1}_{k \neq i}
+        \exp(s(z_i,z_k)/\tau)
+    }.
+\]
+Здесь $z_i$ --- anchor, $z_j$ --- positive, остальные $z_k$ выступают как competing
+examples, а $\tau$ --- temperature.
+
+Числитель увеличивается, если similarity между anchor и positive растет. Знаменатель
+содержит similarity anchor со всеми остальными объектами. Поэтому positive должен
+выиграть конкуренцию у negatives.
+
+Вклад negative-примера определяется величиной:
+\[
+    \exp(s(z_i,z_k)/\tau).
+\]
+Если negative имеет низкую similarity с anchor, его вклад мал. Если similarity высокая,
+то вклад в loss и градиент становится больше. Именно поэтому hard negatives в
+batch-wise contrastive learning оказываются более значимыми: они автоматически
+получают больший вес за счет softmax.
+
+Параметр temperature $\tau$ управляет резкостью распределения. При меньшем $\tau$
+модель сильнее реагирует на близкие negatives. Поэтому выбор temperature влияет на
+то, насколько активно модель фокусируется на сложных примерах.
+
+\subsection{Projection head}
+
+В SimCLR используется не только encoder $f(\cdot)$, но и дополнительная projection
+head $g(\cdot)$:
+\[
+    h = f(x), \qquad z = g(h).
+\]
+Contrastive loss считается в пространстве $z$, а для downstream-задач используется
+представление $h$. Авторы SimCLR показывают, что нелинейная projection head улучшает
+качество представлений \cite{simclr}.
+
+В практической части данной работы используется похожая идея: исходные MiniLM
+embedding-и не дообучаются, но поверх них обучается небольшая MLP-проекция. Эта
+проекция перестраивает пространство так, чтобы лучше отделять дубликаты вопросов
+от недубликатов.
+
+% ===================== SECTION 3 =====================
+
+\section{Стратегии работы с негативными примерами}
+
+\subsection{MoCo и очередь негативных примеров}
+
+В MoCo contrastive learning рассматривается как задача поиска в словаре: query должен
+быть похож на свой positive key и непохож на остальные keys \cite{moco}. Для query $q$
+и набора keys $\{k_0,k_1,\dots,k_K\}$ функция потерь записывается как:
+\[
+    L_q
+    =
+    -\log
+    \frac{
+        \exp(q \cdot k^+/\tau)
+    }{
+        \sum\limits_{i=0}^{K}
+        \exp(q \cdot k_i/\tau)
+    }.
+\]
+Здесь $k^+$ --- positive key, а остальные $k_i$ являются negatives.
+
+Главная идея MoCo заключается в использовании очереди embeddings. В очередь
+добавляются keys из текущего mini-batch, а самые старые удаляются. Это позволяет
+получить большой набор negatives без необходимости увеличивать batch size.
+
+Однако embeddings в очереди были посчитаны на предыдущих шагах обучения. Чтобы
+сделать их более согласованными, используется momentum encoder:
+\[
+    \theta_k \leftarrow m\theta_k + (1-m)\theta_q,
+\]
+где $\theta_q$ --- параметры query encoder-а, $\theta_k$ --- параметры key encoder-а,
+а $m$ --- momentum coefficient.
+
+Для темы hard negatives MoCo важен тем, что увеличение числа candidates повышает
+вероятность встретить информативные отрицательные примеры. Однако большое число
+negatives само по себе не гарантирует, что они будут сложными.
+
+\subsection{Supervised Contrastive Learning}
+
+Supervised Contrastive Learning переносит batch contrastive learning в supervised-постановку
+\cite{supcon}. Если в self-supervised learning positive обычно является другой аугментацией
+того же объекта, то в supervised setting positives для anchor --- это все объекты того же
+класса.
+
+Пусть $P(i)$ --- множество positives для anchor $i$, а $A(i)$ --- все остальные элементы
+batch, кроме самого anchor. Тогда supervised contrastive loss:
+\[
+    L_i^{\text{sup}}
+    =
+    -\frac{1}{|P(i)|}
+    \sum_{p \in P(i)}
+    \log
+    \frac{
+        \exp(z_i \cdot z_p/\tau)
+    }{
+        \sum\limits_{a \in A(i)}
+        \exp(z_i \cdot z_a/\tau)
+    }.
+\]
+Такой loss сближает объекты одного класса и отталкивает объекты разных классов.
+Его можно рассматривать как обобщение triplet loss: вместо одной positive и одной
+negative пары на anchor используется много positives и много negatives.
+
+В данной работе также используется supervised-информация, поскольку для каждой
+пары вопросов известна метка duplicate/non-duplicate. Однако практическая реализация
+использует не полный SupCon loss, а pairwise contrastive loss, чтобы явно контролировать
+типы отрицательных пар.
+
+\subsection{Hard negative sampling}
+
+Hard negative sampling направлен на то, чтобы чаще выбирать отрицательные примеры,
+которые текущая модель считает похожими на anchor. Формально hard negative для
+anchor $i$ можно определить как:
+\[
+    n^*
+    =
+    \arg\max_{n \in N(i)}
+    s(z_i,z_n),
+\]
+где $N(i)$ --- множество negative examples.
+
+В работе Robinson et al. предлагается распределение, которое смещает sampling в сторону
+более похожих negatives \cite{hardneg}:
+\[
+    q_\beta(x^-)
+    \propto
+    \exp(\beta f(x)^\top f(x^-))p(x^-).
+\]
+Здесь $\beta$ управляет степенью жесткости. При $\beta = 0$ выбор negatives близок
+к случайному. При увеличении $\beta$ чаще выбираются объекты с высокой similarity
+к anchor.
+
+Такой подход делает обучение более информативным, но усиливает риск false negatives.
+Самые близкие объекты могут оказаться не настоящими negatives, а объектами того же
+скрытого класса. Поэтому степень жесткости должна контролироваться.
+
+\subsection{Hard Negative Mixing}
+
+Hard Negative Mixing предлагает не только выбирать hard negatives из данных, но и
+создавать синтетические negative-примеры в пространстве признаков \cite{mochi}.
+Если $n_i$ и $n_j$ --- два hard negative embedding-а, можно построить смешанный
+negative:
+\[
+    \tilde{h}
+    =
+    \lambda n_i + (1-\lambda)n_j,
+\]
+после чего выполнить нормировку:
+\[
+    h =
+    \frac{\tilde{h}}{\|\tilde{h}\|_2}.
+\]
+Также возможно смешивание query с hard negative:
+\[
+    \tilde{h}'
+    =
+    \beta q + (1-\beta)n_j,
+\]
+где $\beta < 0.5$, чтобы синтетический объект оставался ближе к negative, чем к query.
+
+Этот подход показывает, что качество negative examples определяется не только их
+количеством, но и информативностью. Увеличение batch size или memory queue дает
+больше negatives, но не обязательно делает их сложными.
+
+\subsection{False negatives}
+
+Главный риск hard negative mining связан с ложными негативными примерами. False
+negative --- это объект, который формально используется как negative, но по смыслу
+является близким к anchor.
+
+Например, в задаче поиска дубликатов вопросы «Как изменить пароль?» и «Как поменять
+пароль?» могут быть очень близки по смыслу. Если такая пара попадет в negatives,
+модель будет обучаться отталкивать семантически близкие объекты.
+
+Поэтому hard negatives должны выбираться аккуратно. Необходимо находить баланс:
+negative должен быть достаточно сложным, чтобы давать полезный сигнал, но не настолько
+близким, чтобы с высокой вероятностью оказаться false negative.
+
+% ===================== SECTION 4 =====================
+
+\section{Практическая реализация}
+
+\subsection{Постановка эксперимента}
+
+Практическая часть направлена на проверку следующей гипотезы: добавление hard
+negative пар в обучение помогает модели лучше отделять похожие недубликаты от
+настоящих дубликатов.
+
+В качестве задачи используется поиск дубликатов вопросов. Это удобная постановка,
+поскольку в текстовых данных часто встречаются пары, которые имеют близкую
+формулировку, но отличаются по смыслу.
+
+Эксперимент строится следующим образом:
+\begin{enumerate}
+    \item берется датасет Quora Question Pairs;
+    \item каждый вопрос переводится в embedding с помощью MiniLM;
+    \item формируются три типа пар: positive, ordinary negative и hard negative;
+    \item поверх MiniLM-векторов обучается MLP-проекция;
+    \item сравниваются MiniLM baseline, Easy-negative model и Hard-negative model;
+    \item качество оценивается по общим и hard-specific метрикам.
+\end{enumerate}
+
+\subsection{Датасет и исходные embeddings}
+
+Используется датасет Quora Question Pairs. Каждая строка содержит два вопроса и
+бинарную метку:
+\[
+    y =
+    \begin{cases}
+    1, & \text{если вопросы являются дубликатами},\\
+    0, & \text{если вопросы не являются дубликатами}.
+    \end{cases}
+\]
+После очистки данных осталось $404348$ пар. Распределение классов в исходном датасете:
+
+\begin{table}[h]
+\centering
+\begin{tabular}{cc}
+\toprule
+\textbf{Метка} & \textbf{Количество пар} \\
+\midrule
+0 & 255042 \\
+1 & 149306 \\
+\bottomrule
+\end{tabular}
+\caption{Распределение классов в Quora Question Pairs.}
+\end{table}
+
+Для получения начальных embedding-ов использовалась модель
+\texttt{sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2}. Каждый вопрос
+переводится в вектор размерности $384$:
+\[
+    e = \text{MiniLM}(x), \qquad e \in \mathbb{R}^{384}.
+\]
+MiniLM в эксперименте не дообучается. Он используется как фиксированный encoder,
+а обучаемой частью является только MLP-проекция поверх его embedding-ов.
+
+Всего было закодировано $92442$ уникальных вопроса. Итоговая рабочая выборка
+содержит $30000$ пар вопросов.
+
+\subsection{Формирование positive, negative и hard negative пар}
+
+Рабочая выборка состоит из трех типов пар:
+\begin{itemize}
+    \item \textbf{positive} --- пары с меткой $y=1$;
+    \item \textbf{negative} --- пары с меткой $y=0$ и низкой MiniLM similarity;
+    \item \textbf{hard negative} --- пары с меткой $y=0$, но высокой MiniLM similarity.
+\end{itemize}
+
+Для каждой пары вычислялась cosine similarity между MiniLM embedding-ами:
+\[
+    s_{\text{MiniLM}}(e_1,e_2)
+    =
+    \frac{e_1^\top e_2}{\|e_1\|\|e_2\|}.
+\]
+Обычные negative выбирались из нижней части распределения similarity. Hard negatives
+выбирались из semi-hard диапазона:
+\[
+    \text{easy\_max} = 0.4443,
+    \qquad
+    \text{hard\_min} = 0.7660,
+    \qquad
+    \text{hard\_max} = 0.9298.
+\]
+Такой отбор нужен для контроля false negatives: самые похожие отрицательные пары
+могут быть шумными или фактически близкими по смыслу.
+
+Итоговая рабочая выборка:
+
+\begin{table}[h]
+\centering
+\begin{tabular}{lc}
+\toprule
+\textbf{Тип пары} & \textbf{Количество} \\
+\midrule
+positive & 10000 \\
+negative & 10000 \\
+hard negative & 10000 \\
+\bottomrule
+\end{tabular}
+\caption{Состав рабочей выборки.}
+\end{table}
+
+Статистика MiniLM similarity по типам пар:
+
+\begin{table}[h]
+\centering
+\begin{tabular}{lrrrr}
+\toprule
+\textbf{Тип пары} & \textbf{count} & \textbf{mean} & \textbf{median} & \textbf{max} \\
+\midrule
+positive & 10000 & 0.8777 & 0.8970 & 1.0000 \\
+negative & 10000 & 0.1933 & 0.2042 & 0.4442 \\
+hard negative & 10000 & 0.8422 & 0.8405 & 0.9298 \\
+\bottomrule
+\end{tabular}
+\caption{Статистика MiniLM similarity по типам пар.}
+\end{table}
+
+Из таблицы видно, что ordinary negative пары имеют низкую среднюю similarity, а hard
+negative пары находятся близко к positive. Это и создает основную сложность: для
+исходного MiniLM похожие недубликаты выглядят почти как настоящие дубликаты.
+
+\subsection{Разбиение данных}
+
+Данные были разделены на train, validation и test с сохранением баланса по типам пар:
+
+\begin{table}[h]
+\centering
+\begin{tabular}{lccc}
+\toprule
+\textbf{Split} & \textbf{positive} & \textbf{negative} & \textbf{hard negative} \\
+\midrule
+train & 7000 & 7000 & 7000 \\
+validation & 1500 & 1500 & 1500 \\
+test & 1500 & 1500 & 1500 \\
+\bottomrule
+\end{tabular}
+\caption{Разбиение рабочей выборки.}
+\end{table}
+
+Для обучения использовались два режима:
+\begin{itemize}
+    \item \textbf{Easy-negative model}: обучается только на positive и ordinary negative парах;
+    \item \textbf{Hard-negative model}: обучается на positive, ordinary negative и hard negative парах.
+\end{itemize}
+
+Таким образом, разница между моделями интерпретируется как эффект добавления
+hard negatives в обучение.
+
+\subsection{Архитектура модели}
+
+Обучаемая модель представляет собой MLP-проекцию:
+\[
+    g_\phi : \mathbb{R}^{384} \rightarrow \mathbb{R}^{64}.
+\]
+Архитектура:
+\[
+    384 \rightarrow 256 \rightarrow 64.
+\]
+Она включает линейный слой, ReLU, Dropout, второй линейный слой и L2-нормировку
+выходного embedding-а:
+\[
+    z =
+    \frac{g_\phi(e)}{\|g_\phi(e)\|_2}.
+\]
+Количество обучаемых параметров составляет $115008$. Важно, что весь MiniLM не
+дообучается: перестраивается только пространство поверх уже готовых текстовых
+embedding-ов.
+
+\subsection{Pairwise contrastive loss}
+
+Для пары вопросов после MLP-проекции вычисляется cosine similarity:
+\[
+    s_i = z_{i,1}^{\top}z_{i,2}.
+\]
+Так как выходные embedding-и нормированы, скалярное произведение совпадает с
+cosine similarity.
+
+Для обучения используется pairwise contrastive loss:
+\[
+    L_i =
+    y_i(1-s_i)^2
+    +
+    (1-y_i)\max(0, s_i - m)^2.
+\]
+Если $y_i=1$, пара является positive, и модель штрафуется за similarity, далекую от $1$.
+Если $y_i=0$, пара является negative, и штраф возникает только тогда, когда similarity
+выше margin $m$.
+
+Для hard negative пар используется дополнительный вес:
+\[
+    w_i =
+    \begin{cases}
+    1.5, & \text{если пара является hard negative},\\
+    1, & \text{иначе}.
+    \end{cases}
+\]
+Итоговый loss по batch:
+\[
+    L =
+    \frac{\sum_i w_i L_i}{\sum_i w_i}.
+\]
+Нормировка по сумме весов нужна, чтобы масштаб loss не рос искусственно при
+добавлении hard negatives.
+
+Гиперпараметры обучения:
+
+\begin{table}[h]
+\centering
+\begin{tabular}{lc}
+\toprule
+\textbf{Параметр} & \textbf{Значение} \\
+\midrule
+Batch size & 256 \\
+Epochs & 20 \\
+Learning rate & $3 \cdot 10^{-4}$ \\
+Margin $m$ & 0.35 \\
+Hard negative weight & 1.5 \\
+\bottomrule
+\end{tabular}
+\caption{Гиперпараметры обучения.}
+\end{table}
+
+\subsection{Метрики качества}
+
+Для оценки использовались общие и специализированные метрики.
+
+\textbf{ROC-AUC} показывает, насколько хорошо модель ранжирует positive-пары выше
+negative-пар по similarity.
+
+\textbf{F1-score} является гармоническим средним precision и recall:
+\[
+    F1 =
+    2 \cdot
+    \frac{\text{precision}\cdot\text{recall}}
+    {\text{precision}+\text{recall}}.
+\]
+
+\textbf{Hard ROC-AUC} считается только на positive и hard negative парах. Эта метрика
+показывает, насколько хорошо модель отличает настоящие дубликаты от похожих
+недубликатов.
+
+\textbf{Доля правильно отвергнутых hard negative пар} определяется как доля hard
+negative примеров, которые модель правильно отнесла к negative:
+\[
+    R_{\text{hard}}
+    =
+    \frac{
+        \#\{i: \text{pair}_i \in \text{hard negative},\ s_i < t\}
+    }{
+        \#\{i: \text{pair}_i \in \text{hard negative}\}
+    }.
+\]
+
+\textbf{Similarity Gap} --- разность между средней similarity positive-пар и средней
+similarity hard negative пар:
+\[
+    \text{Gap}
+    =
+    \overline{s}_{\text{positive}}
+    -
+    \overline{s}_{\text{hard negative}}.
+\]
+Эта метрика напрямую показывает, насколько embedding-пространство отделяет
+похожие недубликаты от настоящих дубликатов.
+
+% ===================== SECTION 5 =====================
+
+\section{Результаты эксперимента}
+
+\subsection{Динамика обучения}
+
+Easy-negative model быстро сходится. Лучшее значение validation loss:
+\[
+    \text{val\_loss}_{\text{best}} = 0.01147.
+\]
+Оно достигается примерно на 10-й эпохе:
+\[
+    \text{epoch } 10:
+    \quad
+    \text{train\_loss}=0.00761,
+    \quad
+    \text{val\_loss}=0.01147.
+\]
+После этого train loss продолжает снижаться, но validation loss почти не улучшается.
+Это означает, что модель достаточно быстро выучила простую границу между positive
+и ordinary negative парами.
+
+Hard-negative model обучается на более сложной выборке, поэтому абсолютные значения
+loss выше. Лучшее значение validation loss:
+\[
+    \text{val\_loss}_{\text{best}} = 0.07221.
+\]
+Оно достигается на 20-й эпохе:
+\[
+    \text{epoch } 20:
+    \quad
+    \text{train\_loss}=0.03285,
+    \quad
+    \text{val\_loss}=0.07221.
+\]
+Loss двух моделей нельзя сравнивать напрямую, поскольку validation-наборы различаются:
+у Hard-negative model валидация содержит hard negative пары. Важнее то, что hard-модель
+продолжала улучшаться почти до конца обучения. Это показывает, что hard negatives
+создают более сложную и информативную задачу.
+
+\subsection{Итоговые метрики}
+
+Итоговые результаты на test-наборе:
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{lccccc}
+\toprule
+\textbf{Model} &
+\textbf{ROC-AUC} &
+\textbf{F1} &
+\textbf{Hard AUC} &
+\textbf{Hard Rej.} &
+\textbf{Gap} \\
+\midrule
+MiniLM baseline
+& 0.8368 & 0.6667 & 0.6737 & 0.0000 & 0.0356 \\
+
+Easy-negative model
+& 0.8716 & 0.6830 & 0.7446 & 0.4780 & 0.0452 \\
+
+Hard-negative model
+& \textbf{0.8981} & \textbf{0.7221} & \textbf{0.8006} & \textbf{0.7047} & \textbf{0.1480} \\
+\bottomrule
+\end{tabular}
+\caption{Итоговые метрики моделей на test-наборе.}
+\end{table}
+
+MiniLM baseline уже достаточно хорошо отражает общую семантическую близость
+вопросов. Однако для hard negatives он работает слабо: средняя similarity hard negative
+пар почти не отличается от similarity positive-пар. Поэтому Similarity Gap равен только
+$0.0356$.
+
+Easy-negative model улучшает общие метрики относительно MiniLM. ROC-AUC возрастает
+с $0.8368$ до $0.8716$, а F1-score --- с $0.6667$ до $0.6830$. Однако модель почти не
+решает главную проблему: hard negatives остаются близко к positive-парам. Similarity
+Gap увеличивается только до $0.0452$.
+
+Hard-negative model показывает лучший результат. По сравнению с Easy-negative model:
+\[
+    \text{ROC-AUC}: 0.8716 \rightarrow 0.8981,
+\]
+\[
+    \text{F1-score}: 0.6830 \rightarrow 0.7221,
+\]
+\[
+    \text{Hard ROC-AUC}: 0.7446 \rightarrow 0.8006.
+\]
+Доля правильно отвергнутых hard negative пар увеличивается:
+\[
+    0.4780 \rightarrow 0.7047.
+\]
+Это означает, что модель с hard negatives правильно распознает как negative уже около
+$70.5\%$ сложных отрицательных пар, тогда как easy-модель --- около $47.8\%$.
+
+\subsection{Анализ средних similarity}
+
+Средние значения similarity по типам пар:
+
+\begin{table}[h]
+\centering
+\begin{tabular}{lccc}
+\toprule
+\textbf{Тип пары} & \textbf{MiniLM} & \textbf{Easy-negative} & \textbf{Hard-negative} \\
+\midrule
+positive & 0.8783 & 0.9345 & 0.8496 \\
+negative & 0.1901 & 0.2579 & 0.1155 \\
+hard negative & 0.8428 & 0.8893 & 0.7016 \\
+\bottomrule
+\end{tabular}
+\caption{Средняя cosine similarity по типам пар.}
+\end{table}
+
+Эта таблица показывает, как меняется геометрия пространства.
+
+У MiniLM positive и hard negative пары имеют близкие средние similarity:
+\[
+    0.8783 - 0.8428 = 0.0355.
+\]
+Это означает, что исходная модель почти не различает настоящие дубликаты и похожие
+недубликаты.
+
+Easy-negative model повышает similarity для positive-пар:
+\[
+    \overline{s}_{\text{positive}} = 0.9345.
+\]
+Но hard negatives также остаются очень высоко:
+\[
+    \overline{s}_{\text{hard negative}} = 0.8893.
+\]
+Поэтому разрыв остается небольшим:
+\[
+    0.9345 - 0.8893 = 0.0452.
+\]
+
+Hard-negative model ведет себя иначе. Она сохраняет достаточно высокую similarity
+для positive-пар, но заметно снижает similarity для hard negatives:
+\[
+    \overline{s}_{\text{positive}} = 0.8496,
+    \qquad
+    \overline{s}_{\text{hard negative}} = 0.7016.
+\]
+В результате Similarity Gap увеличивается до:
+\[
+    0.8496 - 0.7016 = 0.1480.
+\]
+
+Это является главным результатом эксперимента. Hard-negative model не просто
+увеличивает similarity для positive-пар, а учится снижать similarity у похожих
+недубликатов. То есть модель лучше различает пары, которые выглядят близкими
+поверхностно, но не являются эквивалентными по смыслу.
+
+\subsection{Сравнение Easy-negative и Hard-negative моделей}
+
+Ключевые изменения при добавлении hard negatives:
+
+\begin{table}[h]
+\centering
+\begin{tabular}{lccc}
+\toprule
+\textbf{Метрика} & \textbf{Easy-negative} & \textbf{Hard-negative} & \textbf{Изменение} \\
+\midrule
+ROC-AUC & 0.8716 & 0.8981 & +0.0265 \\
+Accuracy & 0.7558 & 0.8122 & +0.0564 \\
+F1-score & 0.6830 & 0.7221 & +0.0391 \\
+Hard ROC-AUC & 0.7446 & 0.8006 & +0.0560 \\
+Hard rejection & 0.4780 & 0.7047 & +0.2267 \\
+Similarity Gap & 0.0452 & 0.1480 & +0.1028 \\
+\bottomrule
+\end{tabular}
+\caption{Изменение метрик после добавления hard negatives.}
+\end{table}
+
+Наиболее существенный прирост наблюдается именно в метриках, связанных со сложными
+отрицательными парами. Это подтверждает основную идею работы: hard negatives дают
+модели более информативный обучающий сигнал, потому что заставляют ее различать
+похожие, но неэквивалентные объекты.
+
+\subsection{Интерпретация результатов}
+
+MiniLM baseline хорошо улавливает общую семантическую близость. Поэтому обычные
+negative-пары, которые отличаются по теме, легко отделяются. Но hard negative пары
+содержат похожие формулировки и ключевые слова, поэтому MiniLM располагает их
+рядом с positive-парами.
+
+Easy-negative model обучается только на positive и ordinary negative парах. Она улучшает
+общее качество, но не видит похожие недубликаты в процессе обучения. Поэтому hard
+negative пары остаются для нее слишком близкими к positive.
+
+Hard-negative model получает эти сложные случаи явно. Она обучается не только
+отличать дубликаты от очевидно разных вопросов, но и отталкивать похожие недубликаты.
+В результате увеличивается разрыв между positive и hard negative similarity, что означает
+улучшение структуры embedding-пространства.
+
+Таким образом, эксперимент показывает не только рост численных метрик, но и изменение
+геометрии пространства: hard negatives помогают модели уточнить границу между
+семантически близкими, но различными объектами.
+
+% ===================== SECTION 6 =====================
+
+\section{Ограничения подхода}
+
+Несмотря на положительный результат, использование hard negatives требует аккуратности.
+
+Во-первых, существует риск false negatives. В текстовых данных разметка может быть
+неидеальной: две пары вопросов могут быть размечены как недубликаты, хотя по смыслу
+они почти совпадают. Если такие пары попадут в hard negatives, модель будет обучаться
+отталкивать семантически близкие вопросы.
+
+Во-вторых, качество отбора hard negatives зависит от исходного encoder-а. В данной
+работе hard negatives определялись через MiniLM similarity. Если MiniLM ошибочно
+оценивает пару как слишком похожую или непохожую, это влияет на формирование
+выборки.
+
+В-третьих, в практической части используется pairwise contrastive loss, а не полный
+batch-wise SupCon loss. Pairwise-постановка удобна для контролируемого эксперимента,
+но batch-wise losses могут использовать больше сравнений внутри batch и учитывать
+более богатую структуру данных.
+
+Тем не менее, даже в такой простой постановке эксперимент показывает, что контролируемое
+добавление hard negatives улучшает качество embedding-пространства.
+
+% ===================== CONCLUSION =====================
+
+\section*{Заключение}
+\addcontentsline{toc}{section}{Заключение}
+
+В данной работе было рассмотрено контрастное обучение с жесткими негативными
+примерами. Контрастное обучение формирует embedding-пространство через сближение
+positive pairs и отталкивание negative pairs. В отличие от обычной классификации,
+здесь важна не только итоговая метка, но и геометрия пространства представлений.
+
+Были рассмотрены основные функции потерь: Triplet Loss, InfoNCE/NT-Xent и supervised
+contrastive loss. Triplet Loss показывает роль margin и необходимость выбора активных
+triplets. InfoNCE и NT-Xent объясняют, почему hard negatives получают больший вес:
+чем выше similarity negative с anchor, тем больше его вклад в знаменатель softmax и
+градиент.
+
+Основной вывод теоретической части состоит в том, что easy negatives часто дают
+слабый обучающий сигнал, так как уже находятся далеко от anchor. Hard negatives
+более информативны, потому что расположены близко и заставляют модель уточнять
+границу между похожими объектами. Однако самые близкие negatives могут оказаться
+false negatives, поэтому их выбор должен быть контролируемым.
+
+В практической части был проведен эксперимент на датасете Quora Question Pairs.
+Вопросы кодировались с помощью MiniLM, после чего формировались positive, ordinary
+negative и hard negative пары. Поверх MiniLM-векторов обучалась небольшая MLP-проекция.
+
+Результаты показали, что добавление hard negatives улучшает как общие метрики, так
+и качество на сложных отрицательных парах. По сравнению с Easy-negative model:
+\[
+    \text{ROC-AUC}: 0.8716 \rightarrow 0.8981,
+\]
+\[
+    \text{F1-score}: 0.6830 \rightarrow 0.7221,
+\]
+\[
+    \text{Hard ROC-AUC}: 0.7446 \rightarrow 0.8006.
+\]
+Доля правильно отвергнутых hard negative пар выросла:
+\[
+    0.4780 \rightarrow 0.7047.
+\]
+Также существенно увеличился Similarity Gap:
+\[
+    0.0452 \rightarrow 0.1480.
+\]
+
+Таким образом, hard negatives действительно изменили embedding-пространство: модель
+стала лучше отделять похожие, но неэквивалентные вопросы от настоящих дубликатов.
+Это подтверждает основной тезис работы: в contrastive learning важны не только positive
+pairs, но и качество negative examples. Жесткие негативные примеры дают более сильный
+обучающий сигнал, но их выбор должен быть аккуратным и контролируемым.
+
+% ===================== BIBLIOGRAPHY =====================
+
+\newpage
+\addcontentsline{toc}{section}{Список литературы}
+
+\begin{thebibliography}{99}
+
+\bibitem{simclr}
+Chen T., Kornblith S., Norouzi M., Hinton G.
+A Simple Framework for Contrastive Learning of Visual Representations.
+Proceedings of the 37th International Conference on Machine Learning (ICML), 2020.
+URL: \url{https://arxiv.org/pdf/2002.05709}
+
+\bibitem{moco}
+He K., Fan H., Wu Y., Xie S., Girshick R.
+Momentum Contrast for Unsupervised Visual Representation Learning.
+Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR), 2020.
+URL: \url{https://openaccess.thecvf.com/content_CVPR_2020/papers/He_Momentum_Contrast_for_Unsupervised_Visual_Representation_Learning_CVPR_2020_paper.pdf}
+
+\bibitem{supcon}
+Khosla P., Teterwak P., Wang C., Sarna A., Tian Y., Isola P., Maschinot A., Liu C., Krishnan D.
+Supervised Contrastive Learning.
+Advances in Neural Information Processing Systems (NeurIPS), 2020.
+URL: \url{https://proceedings.neurips.cc/paper_files/paper/2020/file/d89a66c7c80a29b1bdbab0f2a1a94af8-Paper.pdf}
+
+\bibitem{facenet}
+Schroff F., Kalenichenko D., Philbin J.
+FaceNet: A Unified Embedding for Face Recognition and Clustering.
+Proceedings of the IEEE Conference on Computer Vision and Pattern Recognition (CVPR), 2015.
+URL: \url{https://www.cv-foundation.org/openaccess/content_cvpr_2015/papers/Schroff_FaceNet_A_Unified_2015_CVPR_paper.pdf}
+
+\bibitem{mochi}
+Kalantidis Y., Sariyildiz M. B., Pion N., Weinzaepfel P., Larlus D.
+Hard Negative Mixing for Contrastive Learning.
+Advances in Neural Information Processing Systems (NeurIPS), 2020.
+URL: \url{https://proceedings.neurips.cc/paper/2020/file/f7cade80b7cc92b991cf4d2806d6bd78-Paper.pdf}
+
+\bibitem{hardneg}
+Robinson J., Chuang C.-Y., Sra S., Jegelka S.
+Contrastive Learning with Hard Negative Samples.
+International Conference on Learning Representations (ICLR), 2021.
+URL: \url{https://openreview.net/pdf?id=CR1XOQ0UTh-}
+
+\bibitem{sentencebert}
+Reimers N., Gurevych I.
+Sentence-BERT: Sentence Embeddings using Siamese BERT-Networks.
+Proceedings of the 2019 Conference on Empirical Methods in Natural Language Processing, 2019.
+URL: \url{https://arxiv.org/abs/1908.10084}
+
+\bibitem{qqp}
+Quora Question Pairs Dataset.
+URL: \url{https://www.kaggle.com/c/quora-question-pairs}
+
+\end{thebibliography}
+
+\end{document}
