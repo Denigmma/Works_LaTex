@@ -1,0 +1,951 @@
+\documentclass[aspectratio=1610,12pt]{beamer}
+
+% Русский язык и шрифты (pdfLaTeX)
+\usepackage[T2A]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[russian]{babel}
+\usepackage{cmap}
+
+% Математика, таблицы, графика
+\usepackage{amsmath,amssymb,mathtools}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta, positioning, shapes.geometric, calc}
+
+\graphicspath{{./}{./figures/}}
+
+% Ссылки
+\usepackage{hyperref}
+\hypersetup{unicode=true}
+
+% Оформление beamer
+\usetheme{Madrid}
+\usecolortheme{default}
+\usefonttheme{serif}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{footline}[frame number]
+
+% Небольшие стили для схем
+\tikzset{
+  box/.style={draw, rounded corners, align=center, minimum height=0.8cm, fill=blue!7},
+  smallbox/.style={draw, rounded corners, align=center, minimum height=0.55cm, fill=blue!5, font=\scriptsize},
+  arrow/.style={-{Latex[length=2mm]}, thick},
+  badbox/.style={draw, rounded corners, align=center, fill=red!8},
+  goodbox/.style={draw, rounded corners, align=center, fill=green!8}
+}
+
+\begin{document}
+
+\title[От скользящего окна к регионам]{От скользящего окна к регионам:\\эволюция методов локализации объектов}
+\author[Мурадян Д. С.]{Мурадян Денис Степанович}
+\institute[СПбГУ, ММФ]{Санкт\mbox{-}Петербургский государственный университет\\
+Математико\mbox{-}механический факультет\\
+Искусственный интеллект и наука о данных\\[0.3em]
+Бакалавриат, 3 курс}
+\date{\number\year}
+
+\titlegraphic{\vspace{-1em}\includegraphics[height=1.2cm]{spbu_logo.png}}
+
+\begin{frame}[plain,noframenumbering]
+  \titlepage
+\end{frame}
+
+
+% ===================== SLIDE 1 =====================
+
+\begin{frame}{1. Идея доклада}
+\small
+
+\begin{block}{Тема}
+Как в задачах детекции объектов произошёл переход:
+\[
+\text{полный перебор окон}
+\quad \longrightarrow \quad
+\text{кандидатные регионы}
+\quad \longrightarrow \quad
+\text{обучаемая генерация регионов}
+\]
+\end{block}
+
+\vspace{0.8em}
+
+\begin{center}
+\begin{tikzpicture}[node distance=0.9cm]
+\node[box, minimum width=2.4cm] (sw) {Sliding\\Window};
+\node[box, minimum width=2.4cm, right=of sw] (rp) {Region\\Proposals};
+\node[box, minimum width=2.4cm, right=of rp] (rcnn) {R-CNN\\family};
+\node[box, minimum width=2.4cm, right=of rcnn] (rpn) {Region Proposal\\Network};
+
+\draw[arrow] (sw) -- (rp);
+\draw[arrow] (rp) -- (rcnn);
+\draw[arrow] (rcnn) -- (rpn);
+\end{tikzpicture}
+\end{center}
+
+\vspace{0.7em}
+
+\begin{block}{Центральный вопрос}
+Как найти объект на изображении, не проверяя все возможные прямоугольники?
+\end{block}
+
+\end{frame}
+
+
+% ===================== SLIDE 2 =====================
+
+\begin{frame}{2. Что такое object detection?}
+\small
+
+\begin{columns}
+\column{0.48\textwidth}
+\begin{block}{Image Classification}
+\centering
+\[
+\text{image} \rightarrow \text{class}
+\]
+\vspace{0.5em}
+\textit{Что изображено?}
+\end{block}
+
+\column{0.48\textwidth}
+\begin{block}{Object Detection}
+\centering
+\[
+\text{image} \rightarrow \{ \text{class}, \text{box} \}
+\]
+\vspace{0.5em}
+\textit{Что изображено и где?}
+\end{block}
+\end{columns}
+
+\vspace{1em}
+
+\begin{center}
+% Пример: слева картинка с одной меткой класса, справа та же картинка с bounding boxes
+\includegraphics[width=0.75\linewidth]{classification_vs_detection.png}
+\end{center}
+
+\end{frame}
+
+
+% ===================== SLIDE 3 =====================
+
+\begin{frame}{3. Что предсказывает детектор?}
+\small
+
+\begin{columns}
+\column{0.48\textwidth}
+
+\begin{block}{Для каждого объекта}
+\begin{itemize}
+  \item класс объекта;
+  \item координаты рамки;
+  \item confidence score.
+\end{itemize}
+\end{block}
+
+\vspace{0.5em}
+
+\[
+\text{box} = (x_1, y_1, x_2, y_2)
+\]
+
+\[
+\text{prediction} = (\text{class}, \text{score}, \text{box})
+\]
+
+\column{0.48\textwidth}
+
+\begin{center}
+\begin{tikzpicture}
+\draw[thick] (0,0) rectangle (4.5,3);
+\draw[very thick, red] (1.1,0.7) rectangle (3.5,2.4);
+\node[red, above] at (2.3,2.4) {\scriptsize dog: 0.93};
+\draw[->, thick] (1.1,0.55) -- (1.1,0.7);
+\node[below] at (1.1,0.5) {\scriptsize $(x_1,y_1)$};
+\draw[->, thick] (3.5,2.55) -- (3.5,2.4);
+\node[above] at (3.5,2.6) {\scriptsize $(x_2,y_2)$};
+\end{tikzpicture}
+\end{center}
+
+\end{columns}
+
+\vspace{0.6em}
+
+\begin{block}{Детекция = классификация + локализация}
+Модель должна не только понять, что объект есть, но и указать его положение.
+\end{block}
+
+\end{frame}
+
+
+% ===================== SLIDE 4 =====================
+
+\begin{frame}{4. Наивная идея: классификатор по областям}
+\small
+
+\begin{block}{Идея}
+Если есть классификатор объектов, можно применять его не ко всему изображению, а к разным фрагментам.
+\end{block}
+
+\vspace{0.6em}
+
+\begin{center}
+\begin{tikzpicture}[node distance=0.7cm]
+\node[box, minimum width=2.2cm] (img) {Изображение};
+\node[box, minimum width=2.2cm, right=of img] (crop) {Вырезать\\окно};
+\node[box, minimum width=2.2cm, right=of crop] (clf) {Классификатор};
+\node[box, minimum width=2.2cm, right=of clf] (ans) {Объект /\\фон};
+
+\draw[arrow] (img) -- (crop);
+\draw[arrow] (crop) -- (clf);
+\draw[arrow] (clf) -- (ans);
+\end{tikzpicture}
+\end{center}
+
+\vspace{0.8em}
+
+\begin{columns}
+\column{0.48\textwidth}
+\begin{goodbox}
+Плюс: идея простая и естественная
+\end{goodbox}
+
+\column{0.48\textwidth}
+\begin{badbox}
+Минус: нужно выбрать, какие области проверять
+\end{badbox}
+\end{columns}
+
+\end{frame}
+
+
+% ===================== SLIDE 5 =====================
+
+\begin{frame}{5. Sliding Window}
+\small
+
+\begin{columns}
+\column{0.48\textwidth}
+
+\begin{block}{Метод скользящего окна}
+\begin{itemize}
+  \item берём окно фиксированного размера;
+  \item двигаем его по изображению с шагом $s$;
+  \item каждое окно классифицируем;
+  \item окна с высоким score считаем детекциями.
+\end{itemize}
+\end{block}
+
+\vspace{0.4em}
+
+\[
+\text{crop}_{x,y} = I[y:y+h,\;x:x+w]
+\]
+
+\column{0.48\textwidth}
+
+\begin{center}
+\begin{tikzpicture}[scale=0.82]
+\draw[thick] (0,0) rectangle (5,3.4);
+\foreach \x in {0.3,1.1,1.9,2.7,3.5} {
+  \foreach \y in {0.3,1.1,1.9} {
+    \draw[blue!45] (\x,\y) rectangle ++(1.1,0.9);
+  }
+}
+\draw[very thick, red] (2.7,1.1) rectangle ++(1.1,0.9);
+\node[red, above] at (3.25,2.05) {\scriptsize текущее окно};
+\end{tikzpicture}
+\end{center}
+
+\end{columns}
+
+\end{frame}
+
+
+% ===================== SLIDE 6 =====================
+
+\begin{frame}{6. Почему sliding window дорогой?}
+\small
+
+Пусть изображение имеет размер $H \times W$, окно двигается с шагом $s$.
+
+\begin{block}{Приближённое число окон для одного размера}
+\[
+N_{\text{windows}}
+\approx
+\frac{H}{s} \cdot \frac{W}{s}
+\]
+\end{block}
+
+\vspace{0.5em}
+
+\begin{columns}
+\column{0.48\textwidth}
+\begin{itemize}
+  \item чем меньше шаг $s$, тем больше окон;
+  \item каждое окно нужно классифицировать;
+  \item многие окна сильно пересекаются;
+  \item большинство окон — фон.
+\end{itemize}
+
+\column{0.48\textwidth}
+\begin{badbox}
+Даже для одного размера окна получается большой перебор
+\end{badbox}
+
+\vspace{0.6em}
+
+\begin{center}
+\[
+\text{позиции} \times \text{классы} \times \text{масштабы}
+\]
+\end{center}
+
+\end{columns}
+
+\end{frame}
+
+
+% ===================== SLIDE 7 =====================
+
+\begin{frame}{7. Проблема масштаба}
+\small
+
+\begin{block}{Одного размера окна недостаточно}
+Объекты на изображении могут быть маленькими, средними или большими.
+\end{block}
+
+\vspace{0.5em}
+
+\begin{center}
+\begin{tikzpicture}
+\draw[thick] (0,0) rectangle (8,3.2);
+
+\draw[very thick, red] (0.8,0.9) rectangle (1.6,1.7);
+\node[red, above] at (1.2,1.7) {\scriptsize small};
+
+\draw[very thick, blue] (3.0,0.7) rectangle (4.7,2.4);
+\node[blue, above] at (3.85,2.4) {\scriptsize medium};
+
+\draw[very thick, green!60!black] (5.5,0.4) rectangle (7.5,2.8);
+\node[green!40!black, above] at (6.5,2.8) {\scriptsize large};
+\end{tikzpicture}
+\end{center}
+
+\vspace{0.7em}
+
+\begin{block}{Следствие}
+Нужно проверять не только разные позиции, но и разные размеры объектов.
+\end{block}
+
+\end{frame}
+
+
+% ===================== SLIDE 8 =====================
+
+\begin{frame}{8. Image Pyramid}
+\small
+
+\begin{columns}
+\column{0.48\textwidth}
+
+\begin{block}{Идея}
+Создать несколько версий изображения в разных масштабах и применить одно и то же окно на каждом уровне.
+\end{block}
+
+\vspace{0.4em}
+
+\[
+I_0, I_1, I_2, \ldots, I_k
+\]
+
+\[
+I_{t+1} = \text{resize}(I_t)
+\]
+
+\vspace{0.3em}
+
+\begin{badbox}
+Цена: число окон умножается на число масштабов
+\end{badbox}
+
+\column{0.48\textwidth}
+
+\begin{center}
+\begin{tikzpicture}[scale=0.85]
+\draw[thick] (0,0) rectangle (4.5,2.7);
+\node at (2.25,1.35) {\scriptsize original};
+
+\draw[thick] (0.55,3.0) rectangle (4.0,5.0);
+\node at (2.275,4.0) {\scriptsize scale 0.75};
+
+\draw[thick] (1.05,5.25) rectangle (3.5,6.65);
+\node at (2.275,5.95) {\scriptsize scale 0.5};
+
+\draw[red, very thick] (1.7,3.5) rectangle (2.8,4.3);
+\draw[red, very thick] (1.7,0.8) rectangle (2.8,1.6);
+\end{tikzpicture}
+\end{center}
+
+\end{columns}
+
+\end{frame}
+
+
+% ===================== SLIDE 9 =====================
+
+\begin{frame}{9. Классический pipeline: HOG + SVM}
+\small
+
+\begin{center}
+\begin{tikzpicture}[node distance=0.65cm]
+\node[box, minimum width=2.0cm] (pyr) {Image\\Pyramid};
+\node[box, minimum width=2.0cm, right=of pyr] (win) {Sliding\\Windows};
+\node[box, minimum width=2.0cm, right=of win] (hog) {HOG\\features};
+\node[box, minimum width=2.0cm, right=of hog] (svm) {SVM};
+\node[box, minimum width=2.0cm, right=of svm] (det) {Detections};
+
+\draw[arrow] (pyr) -- (win);
+\draw[arrow] (win) -- (hog);
+\draw[arrow] (hog) -- (svm);
+\draw[arrow] (svm) -- (det);
+\end{tikzpicture}
+\end{center}
+
+\vspace{0.7em}
+
+\begin{columns}
+\column{0.48\textwidth}
+\begin{block}{HOG}
+Histogram of Oriented Gradients описывает локальные контуры через направления градиентов.
+\end{block}
+
+\column{0.48\textwidth}
+\begin{block}{SVM}
+Классификатор решает, содержит ли окно объект или является фоном.
+\end{block}
+\end{columns}
+
+\vspace{0.5em}
+
+\begin{center}
+\textit{Типичный пример: детекция пешеходов по HOG-признакам.}
+\end{center}
+
+\end{frame}
+
+
+% ===================== SLIDE 10 =====================
+
+\begin{frame}{10. Главная проблема полного перебора}
+\small
+
+\begin{columns}
+\column{0.48\textwidth}
+
+\begin{block}{Что происходит}
+\begin{itemize}
+  \item проверяются тысячи окон;
+  \item почти все окна — background;
+  \item вокруг одного объекта возникает много похожих рамок;
+  \item вычисления тратятся на очевидно бесполезные области.
+\end{itemize}
+\end{block}
+
+\vspace{0.4em}
+
+\begin{badbox}
+Sliding window отвечает: «давайте проверим всё»
+\end{badbox}
+
+\column{0.48\textwidth}
+
+\begin{center}
+\begin{tikzpicture}[scale=0.85]
+\draw[thick] (0,0) rectangle (5,3.2);
+\foreach \x in {0.2,0.8,1.4,2.0,2.6,3.2,3.8} {
+  \foreach \y in {0.3,0.9,1.5,2.1} {
+    \draw[blue!30] (\x,\y) rectangle ++(0.9,0.65);
+  }
+}
+\draw[very thick, red] (2.0,1.0) rectangle (3.1,2.1);
+\node[red, above] at (2.55,2.1) {\scriptsize объект};
+\end{tikzpicture}
+\end{center}
+
+\end{columns}
+
+\vspace{0.6em}
+
+\begin{block}{Новая идея}
+Сначала найти области, где объект \textbf{может быть}, а уже потом классифицировать их.
+\end{block}
+
+\end{frame}
+
+
+% ===================== SLIDE 11 =====================
+
+\begin{frame}{11. Переход к Region Proposals}
+\small
+
+\begin{columns}
+\column{0.48\textwidth}
+
+\begin{badbox}
+\textbf{Было:}\\
+проверяем все возможные окна
+\[
+\text{all windows} \rightarrow \text{classifier}
+\]
+\end{badbox}
+
+\column{0.48\textwidth}
+
+\begin{goodbox}
+\textbf{Стало:}\\
+сначала ищем кандидаты
+\[
+\text{proposals} \rightarrow \text{classifier}
+\]
+\end{goodbox}
+
+\end{columns}
+
+\vspace{1em}
+
+\begin{block}{Region proposal}
+Прямоугольная область изображения, в которой потенциально может находиться объект.
+\end{block}
+
+\vspace{0.5em}
+
+\begin{center}
+\[
+\text{детекция} =
+\text{найти кандидаты}
++
+\text{классифицировать кандидаты}
+\]
+\end{center}
+
+\end{frame}
+
+
+% ===================== SLIDE 12 =====================
+
+\begin{frame}{12. Что такое proposal?}
+\small
+
+\begin{columns}
+\column{0.50\textwidth}
+
+\begin{block}{Proposal не знает точный класс}
+Он отвечает только на вопрос:
+\[
+\text{есть ли здесь объект вообще?}
+\]
+\end{block}
+
+\vspace{0.5em}
+
+\begin{itemize}
+  \item proposal может содержать cat, dog, car или person;
+  \item класс определяется позже;
+  \item главная идея — уменьшить число проверяемых областей.
+\end{itemize}
+
+\column{0.46\textwidth}
+
+\begin{center}
+\begin{tikzpicture}[scale=0.82]
+\draw[thick] (0,0) rectangle (5,3.2);
+\draw[very thick, red] (0.6,0.6) rectangle (2.1,2.2);
+\draw[very thick, blue] (2.6,0.4) rectangle (4.5,1.7);
+\draw[very thick, green!60!black] (2.0,1.4) rectangle (4.2,2.8);
+\node at (2.5,-0.35) {\scriptsize несколько кандидатных регионов};
+\end{tikzpicture}
+\end{center}
+
+\end{columns}
+
+\vspace{0.4em}
+
+\begin{block}{Objectness}
+Proposal оценивает не конкретный класс, а «объектность» области.
+\end{block}
+
+\end{frame}
+
+
+% ===================== SLIDE 13 =====================
+
+\begin{frame}{13. Selective Search}
+\small
+
+\begin{block}{Классический способ получить region proposals}
+Selective Search генерирует кандидаты без нейросети: через сегментацию и объединение похожих областей.
+\end{block}
+
+\vspace{0.5em}
+
+\begin{center}
+\begin{tikzpicture}[node distance=0.7cm]
+\node[box, minimum width=2.2cm] (img) {Image};
+\node[box, minimum width=2.2cm, right=of img] (seg) {Initial\\segments};
+\node[box, minimum width=2.2cm, right=of seg] (merge) {Merge similar\\regions};
+\node[box, minimum width=2.2cm, right=of merge] (boxes) {Bounding\\boxes};
+
+\draw[arrow] (img) -- (seg);
+\draw[arrow] (seg) -- (merge);
+\draw[arrow] (merge) -- (boxes);
+\end{tikzpicture}
+\end{center}
+
+\vspace{0.7em}
+
+\begin{columns}
+\column{0.48\textwidth}
+\begin{itemize}
+  \item похожие цвета;
+  \item похожие текстуры;
+  \item близость областей.
+\end{itemize}
+
+\column{0.48\textwidth}
+\begin{itemize}
+  \item разные масштабы;
+  \item разные размеры;
+  \item много кандидатов.
+\end{itemize}
+\end{columns}
+
+\end{frame}
+
+
+% ===================== SLIDE 14 =====================
+
+\begin{frame}{14. Ограничения Selective Search}
+\small
+
+\begin{columns}
+\column{0.48\textwidth}
+
+\begin{goodbox}
+\textbf{Плюс}\\
+Не нужно проверять все возможные окна
+\end{goodbox}
+
+\vspace{0.8em}
+
+\begin{goodbox}
+\textbf{Плюс}\\
+Кандидаты лучше связаны со структурой изображения
+\end{goodbox}
+
+\column{0.48\textwidth}
+
+\begin{badbox}
+\textbf{Минус}\\
+Это внешний алгоритм, не обучаемый вместе с детектором
+\end{badbox}
+
+\vspace{0.8em}
+
+\begin{badbox}
+\textbf{Минус}\\
+Генерация proposals остаётся отдельным этапом
+\end{badbox}
+
+\end{columns}
+
+\vspace{1em}
+
+\begin{center}
+\begin{tikzpicture}[node distance=0.85cm]
+\node[box, minimum width=2.5cm] (ss) {Selective\\Search};
+\node[box, minimum width=2.5cm, right=of ss] (prop) {Region\\Proposals};
+\node[box, minimum width=2.5cm, right=of prop] (det) {Detector};
+
+\draw[arrow] (ss) -- (prop);
+\draw[arrow] (prop) -- (det);
+\end{tikzpicture}
+\end{center}
+
+\end{frame}
+
+
+% ===================== SLIDE 15 =====================
+
+\begin{frame}{15. R-CNN}
+\small
+
+\begin{center}
+\begin{tikzpicture}[node distance=0.55cm]
+\node[box, minimum width=1.75cm] (img) {Image};
+\node[box, minimum width=1.95cm, right=of img] (ss) {Selective\\Search};
+\node[box, minimum width=1.85cm, right=of ss] (prop) {Region\\Proposals};
+\node[box, minimum width=1.75cm, right=of prop] (cnn) {CNN\\per RoI};
+\node[box, minimum width=1.75cm, right=of cnn] (cls) {Class +\\Box};
+
+\draw[arrow] (img) -- (ss);
+\draw[arrow] (ss) -- (prop);
+\draw[arrow] (prop) -- (cnn);
+\draw[arrow] (cnn) -- (cls);
+\end{tikzpicture}
+\end{center}
+
+\vspace{0.7em}
+
+\begin{block}{Идея R-CNN}
+Использовать region proposals, но признаки для каждого региона извлекать уже с помощью CNN.
+\end{block}
+
+\vspace{0.5em}
+
+\begin{itemize}
+  \item Selective Search даёт около 2000 кандидатов;
+  \item каждый регион вырезается и приводится к фиксированному размеру;
+  \item CNN извлекает признаки;
+  \item классификатор определяет класс, а регрессор уточняет рамку.
+\end{itemize}
+
+\end{frame}
+
+
+% ===================== SLIDE 16 =====================
+
+\begin{frame}{16. Почему R-CNN медленный?}
+\small
+
+\begin{columns}
+\column{0.48\textwidth}
+
+\begin{block}{Главная проблема}
+CNN запускается отдельно для каждого region proposal.
+\end{block}
+
+\vspace{0.5em}
+
+\[
+\text{1 image} \rightarrow 2000 \text{ proposals}
+\]
+
+\[
+2000 \text{ proposals}
+\rightarrow
+2000 \text{ CNN forward passes}
+\]
+
+\column{0.48\textwidth}
+
+\begin{center}
+\begin{tikzpicture}[node distance=0.3cm]
+\node[smallbox, minimum width=1.8cm] (p1) {proposal 1};
+\node[smallbox, minimum width=1.8cm, below=of p1] (p2) {proposal 2};
+\node[smallbox, minimum width=1.8cm, below=of p2] (p3) {proposal 3};
+\node[below=0.25cm of p3] (dots) {$\vdots$};
+\node[smallbox, minimum width=1.8cm, below=0.25cm of dots] (p4) {proposal 2000};
+
+\node[box, right=1.4cm of p2, minimum width=1.8cm] (cnn) {CNN};
+\draw[arrow] (p1) -- (cnn);
+\draw[arrow] (p2) -- (cnn);
+\draw[arrow] (p3) -- (cnn);
+\draw[arrow] (p4) -- (cnn);
+\end{tikzpicture}
+\end{center}
+
+\end{columns}
+
+\vspace{0.7em}
+
+\begin{badbox}
+Много регионов сильно пересекаются, но признаки для них считаются заново.
+\end{badbox}
+
+\end{frame}
+
+
+% ===================== SLIDE 17 =====================
+
+\begin{frame}{17. Fast R-CNN}
+\small
+
+\begin{block}{Главная идея}
+Считать CNN-признаки один раз для всего изображения, а не отдельно для каждого региона.
+\end{block}
+
+\vspace{0.7em}
+
+\begin{center}
+\begin{tikzpicture}[node distance=0.65cm]
+\node[box, minimum width=1.7cm] (img) {Image};
+\node[box, minimum width=1.9cm, right=of img] (cnn) {CNN\\once};
+\node[box, minimum width=1.9cm, right=of cnn] (fm) {Feature\\Map};
+\node[box, minimum width=1.9cm, right=of fm] (roi) {RoI\\Pooling};
+\node[box, minimum width=1.9cm, right=of roi] (head) {Class +\\Box};
+
+\draw[arrow] (img) -- (cnn);
+\draw[arrow] (cnn) -- (fm);
+\draw[arrow] (fm) -- (roi);
+\draw[arrow] (roi) -- (head);
+
+\node[smallbox, below=0.8cm of fm, minimum width=2.0cm] (prop) {Proposals};
+\draw[arrow] (prop) -- (roi);
+\end{tikzpicture}
+\end{center}
+
+\vspace{0.6em}
+
+\begin{itemize}
+  \item proposals проецируются на общую feature map;
+  \item RoI Pooling приводит признаки каждого региона к фиксированному размеру;
+  \item общий head предсказывает класс и уточнение рамки.
+\end{itemize}
+
+\end{frame}
+
+
+% ===================== SLIDE 18 =====================
+
+\begin{frame}{18. Faster R-CNN и Region Proposal Network}
+\small
+
+\begin{block}{Следующий шаг}
+Сделать генерацию region proposals частью самой нейросети.
+\end{block}
+
+\vspace{0.7em}
+
+\begin{center}
+\begin{tikzpicture}[node distance=0.7cm]
+\node[box, minimum width=2.0cm] (img) {Image};
+\node[box, minimum width=2.1cm, right=of img] (backbone) {CNN\\Backbone};
+\node[box, minimum width=2.1cm, right=of backbone] (fm) {Shared\\Feature Map};
+
+\node[box, minimum width=2.1cm, above right=0.7cm and 1.0cm of fm] (rpn) {RPN};
+\node[box, minimum width=2.1cm, below right=0.7cm and 1.0cm of fm] (roi) {RoI\\Head};
+
+\node[box, minimum width=2.2cm, right=1.0cm of rpn] (props) {Proposals};
+\node[box, minimum width=2.2cm, right=1.0cm of roi] (out) {Class +\\Box};
+
+\draw[arrow] (img) -- (backbone);
+\draw[arrow] (backbone) -- (fm);
+\draw[arrow] (fm) -- (rpn);
+\draw[arrow] (rpn) -- (props);
+\draw[arrow] (props) -- (roi);
+\draw[arrow] (fm) -- (roi);
+\draw[arrow] (roi) -- (out);
+\end{tikzpicture}
+\end{center}
+
+\vspace{0.5em}
+
+\begin{center}
+\textbf{Region proposals больше не внешний алгоритм, а обучаемый модуль.}
+\end{center}
+
+\end{frame}
+
+
+% ===================== SLIDE 19 =====================
+
+\begin{frame}{19. IoU и NMS}
+\small
+
+\begin{columns}
+\column{0.48\textwidth}
+
+\begin{block}{IoU}
+\[
+IoU =
+\frac{\text{area}(B_{\text{pred}} \cap B_{\text{gt}})}
+{\text{area}(B_{\text{pred}} \cup B_{\text{gt}})}
+\]
+\end{block}
+
+\begin{itemize}
+  \item измеряет совпадение двух рамок;
+  \item используется для оценки качества локализации;
+  \item помогает определить true positive / false positive.
+\end{itemize}
+
+\column{0.48\textwidth}
+
+\begin{block}{NMS}
+Non-Maximum Suppression удаляет дублирующиеся рамки.
+\end{block}
+
+\begin{enumerate}
+  \item берём рамку с максимальным score;
+  \item удаляем сильно пересекающиеся рамки;
+  \item повторяем для оставшихся.
+\end{enumerate}
+
+\end{columns}
+
+\vspace{0.5em}
+
+\begin{center}
+% Пример: несколько рамок до NMS и одна рамка после NMS
+ \includegraphics[width=0.68\linewidth]{iou_nms_example.png}
+\end{center}
+
+\end{frame}
+
+
+% ===================== SLIDE 20 =====================
+
+\begin{frame}{20. Итоговая эволюция}
+\small
+
+\begin{center}
+\begin{tikzpicture}[node distance=0.55cm]
+\node[box, minimum width=1.8cm] (sw) {Sliding\\Window};
+\node[box, minimum width=1.8cm, right=of sw] (hog) {HOG\\+ SVM};
+\node[box, minimum width=1.9cm, right=of hog] (prop) {Region\\Proposals};
+\node[box, minimum width=1.8cm, right=of prop] (rcnn) {R-CNN};
+\node[box, minimum width=1.8cm, right=of rcnn] (fast) {Fast\\R-CNN};
+\node[box, minimum width=1.8cm, right=of fast] (faster) {Faster\\R-CNN};
+
+\draw[arrow] (sw) -- (hog);
+\draw[arrow] (hog) -- (prop);
+\draw[arrow] (prop) -- (rcnn);
+\draw[arrow] (rcnn) -- (fast);
+\draw[arrow] (fast) -- (faster);
+\end{tikzpicture}
+\end{center}
+
+\vspace{0.8em}
+
+\begin{block}{Главный переход}
+
+\large
+
+\[
+\begin{aligned}
+\text{проверять все области}
+&\longrightarrow
+\text{выбирать перспективные регионы}
+\\[0.4em]
+&\hspace{-2.7cm}\longrightarrow
+\text{обучать выбор регионов}
+\end{aligned}
+\]
+
+\end{block}
+
+\vspace{0.5em}
+
+\begin{itemize}
+  \item Sliding window — простой, но дорогой перебор.
+  \item Region proposals уменьшают число областей-кандидатов.
+  \item Faster R-CNN делает предложения регионов обучаемой частью модели.
+\end{itemize}
+
+\end{frame}
+
+\end{document}
