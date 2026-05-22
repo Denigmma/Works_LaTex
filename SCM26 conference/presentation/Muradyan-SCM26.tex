@@ -61,13 +61,74 @@
   \end{minipage}%
 }
 
+%\setbeamertemplate{title page}{%
+%  \vbox{}
+%  \vfill
+%  \begingroup
+%    \centering
+%    \usebeamertemplate{title}
+%    \vspace{0.75em}
+%    {\small
+%    XXIX Международная конференция по мягким вычислениям и измерениям (SCM2026)\par}
+%    \vspace{3em}
+%    \begin{minipage}{0.96\textwidth}
+%      \TitleAuthorBlock
+%        {Денис Степанович Мурадян}
+%        {{\scriptsize\normalfont\color{black!65}(докладчик)\par}}
+%        {Санкт-Петербургский государственный университет}
+%      \hfill
+%      \TitleAuthorBlock
+%        {Олег Александрович Шутько}
+%        {}
+%        {ФГБУН «Санкт-Петербургский Федеральный исследовательский центр Российской академии наук»}
+%      \hfill
+%      \TitleAuthorBlock
+%        {Федор Витальевич Бушмелев}
+%        {}
+%        {ФГБУН «Санкт-Петербургский Федеральный исследовательский центр Российской академии наук»}
+%    \end{minipage}
+%
+%  \endgroup
+%  \vfill
+%}
+
+
+\definecolor{TitleAuthorLineColor}{RGB}{55,55,180}
+\definecolor{TitleSpeakerColor}{RGB}{55,55,180}
+\newcommand{\TitleAuthorNameFont}{\fontsize{11.3pt}{13.5pt}\selectfont}
+\newcommand{\TitleAuthorAffilFont}{\fontsize{7.7pt}{9.2pt}\selectfont}
+
+\providecommand{\TitleAuthorBlockW}{}
+\renewcommand{\TitleAuthorBlockW}[5]{%
+  \begin{minipage}[t]{#1}
+    \noindent
+    \begin{minipage}[t]{1.5pt}
+      \vspace{0pt}%
+      {\color{TitleAuthorLineColor}\rule{1.5pt}{0.16\paperheight}}%
+    \end{minipage}%
+    \hspace{0.75em}%
+    \begin{minipage}[t]{\dimexpr\linewidth-1.5pt-0.75em\relax}
+      \vspace{0pt}%
+      \raggedright
+      \hyphenpenalty=10000
+      \exhyphenpenalty=10000
+      \emergencystretch=1em
+
+      {\TitleAuthorNameFont\bfseries\mbox{#2}\par}%
+      {\TitleAuthorNameFont\bfseries\mbox{#3}\par}%
+      #4%
+      \vspace{0.45em}%
+      {\TitleAuthorAffilFont\normalfont\color{black!65}#5\par}%
+    \end{minipage}%
+  \end{minipage}%
+}
+
 \setbeamertemplate{title page}{%
-  \vbox{}
+  \vbox{}%
   \vfill
   \begingroup
     \centering
 
-    % Название выводится стандартным шаблоном beamer
     \usebeamertemplate{title}
 
     \vspace{0.75em}
@@ -77,26 +138,32 @@
 
     \vspace{3em}
 
-    \begin{minipage}{0.96\textwidth}
-      \TitleAuthorBlock
-        {Д. С. Мурадян}
-        {{\scriptsize\normalfont\color{black!65}(докладчик)\par}}
-        {Санкт-Петербургский государственный университет}
-      \hfill
-      \TitleAuthorBlock
-        {О. А. Шутько}
-        {}
-        {ФГБУН «Санкт-Петербургский Федеральный исследовательский центр Российской академии наук»}
-      \hfill
-      \TitleAuthorBlock
-        {Ф. В. Бушмелев}
-        {}
-        {ФГБУН «Санкт-Петербургский Федеральный исследовательский центр Российской академии наук»}
-    \end{minipage}
+\makebox[\textwidth][c]{%
+  \begin{minipage}{0.96\paperwidth}
+    \TitleAuthorBlockW{0.27\linewidth}
+      {Денис~Степанович}
+      {Мурадян}
+      {{\scriptsize\normalfont\color{TitleSpeakerColor}(докладчик)\par}}
+      {Санкт-Петербургский государственный университет}%
+    \hfill
+    \TitleAuthorBlockW{0.34\linewidth}
+      {Олег~Александрович}
+      {Шутько}
+      {}
+      {ФГБУН~«Санкт-Петербургский Федеральный исследовательский центр Российской академии наук»}%
+    \hfill
+    \TitleAuthorBlockW{0.34\linewidth}
+      {Федор~Витальевич}
+      {Бушмелев}
+      {}
+      {ФГБУН~«Санкт-Петербургский Федеральный исследовательский центр Российской академии наук»}%
+  \end{minipage}%
+}
 
   \endgroup
   \vfill
 }
+
 
 \begin{document}
 
@@ -116,11 +183,11 @@
 \vspace{0.6em}
 
 \begin{itemize}
-  \item веб-страницы как источник данных для анализа и мониторинга;
-  \item статические и динамические способы формирования страниц;
-  \item высокая вариативность HTML-структур;
-  \item необходимость извлекать конкретную информацию;
-  \item требование к формату ответа со стороны пользователя.
+  \item веб-страницы как источник данных для анализа и мониторинга
+  \item статические и динамические способы формирования страниц
+  \item высокая вариативность HTML-структур
+  \item необходимость извлекать конкретную информацию
+  \item требование к формату ответа со стороны пользователя
 \end{itemize}
 
 \vspace{0.6em}
@@ -181,11 +248,11 @@
 \vspace{0.8em}
 
 \begin{itemize}
-  \item анализ запроса пользователя и содержимого страницы;
-  \item поддержка прямого структурирования данных;
-  \item генерация скрипта парсера под конкретный запрос;
-  \item сохранение сгенерированных парсеров;
-  \item повторное использование при схожих запросах.
+  \item анализ запроса пользователя и содержимого страницы
+  \item поддержка прямого структурирования данных
+  \item генерация скрипта парсера под конкретный запрос
+  \item сохранение сгенерированных парсеров
+  \item повторное использование при схожих запросах
 \end{itemize}
 
 \vspace{0.8em}
@@ -219,10 +286,10 @@
 \begin{column}{0.48\linewidth}
 \begin{block}{Подготовка страницы}
 \begin{itemize}
-  \item загрузка HTML;
-  \item рендеринг динамических страниц;
-  \item сокращение входного контекста;
-  \item удаление нерелевантных блоков.
+  \item загрузка HTML
+  \item рендеринг динамических страниц
+  \item сокращение входного контекста
+  \item удаление нерелевантных блоков
 \end{itemize}
 \end{block}
 \end{column}
@@ -230,10 +297,10 @@
 \begin{column}{0.48\linewidth}
 \begin{block}{Режимы обработки}
 \begin{itemize}
-  \item \textbf{Structuring:} текст страницы $\rightarrow$ JSON;
-  \item \textbf{Codegen:} HTML-структура $\rightarrow$ код парсера;
-  \item разные стратегии очистки;
-  \item единый формат результата.
+  \item \textbf{Structuring:} текст страницы $\rightarrow$ JSON
+  \item \textbf{Codegen:} HTML-структура $\rightarrow$ код парсера
+  \item разные стратегии очистки
+  \item единый формат результата
 \end{itemize}
 \end{block}
 \end{column}
@@ -259,10 +326,10 @@ Structuring работает с очищенным текстом, Codegen со�
 \begin{column}{0.48\linewidth}
 \begin{block}{LLM 1: анализатор}
 \begin{itemize}
-  \item понимает запрос;
-  \item анализирует HTML;
-  \item выделяет релевантные блоки;
-  \item формирует инструкцию.
+  \item понимает запрос
+  \item анализирует HTML
+  \item выделяет релевантные блоки
+  \item формирует инструкцию
 \end{itemize}
 \end{block}
 \end{column}
@@ -270,10 +337,10 @@ Structuring работает с очищенным текстом, Codegen со�
 \begin{column}{0.48\linewidth}
 \begin{block}{LLM 2: генератор кода}
 \begin{itemize}
-  \item получает инструкцию;
-  \item пишет Python-парсер;
-  \item формирует вывод;
-  \item код исполняется системой.
+  \item получает инструкцию
+  \item пишет Python-парсер
+  \item формирует вывод
+  \item код исполняется системой
 \end{itemize}
 \end{block}
 \end{column}
@@ -332,17 +399,17 @@ LiveWeb-IE: URL страницы, пользовательский запрос,
 \vspace{0.6em}
 
 \begin{itemize}
-  \item репрезентативное подмножество: \textbf{30 веб-страниц};
-  \item два типа задач: \textbf{Type II} и \textbf{Type IV};
-  \item охват: \textbf{6 предметных областей};
-  \item по 5 примеров в каждой области.
+  \item репрезентативное подмножество: \textbf{30 веб-страниц}
+  \item два типа задач: \textbf{Type II} и \textbf{Type IV}
+  \item охват: \textbf{6 предметных областей}
+  \item по 5 примеров в каждой области
 \end{itemize}
 
 \vspace{0.6em}
 
 \begin{tabularx}{\linewidth}{>{\bfseries}p{0.1\linewidth} X}
-Type II & несколько атрибутов, по одному значению на каждый \\
-Type IV & несколько атрибутов, списки значений и повторяющиеся структуры \\
+TypeII & несколько атрибутов, по одному значению на каждый \\
+TypeIV & несколько атрибутов, списки значений и повторяющиеся структуры \\
 \end{tabularx}
 
 \end{frame}
@@ -355,8 +422,8 @@ Type IV & несколько атрибутов, списки значений �
 
 \begin{block}{Условия}
 \begin{itemize}
-  \item модель: \textbf{OpenAI GPT-5 nano};
-  \item ручная валидация с эталонной разметкой benchmark.
+  \item модель: \textbf{OpenAI GPT-5 nano}
+  \item ручная валидация с эталонной разметкой benchmark
 \end{itemize}
 \end{block}
 
@@ -365,21 +432,21 @@ Type IV & несколько атрибутов, списки значений �
 \begin{columns}[T,totalwidth=\linewidth]
 
 \begin{column}{0.48\linewidth}
-\begin{block}{Время}
+\begin{block}{Временные метрики}
 \begin{itemize}
-  \item Codegen cold;
-  \item Codegen warm;
-  \item Structuring.
+  \item \textbf{Codegen cold} --- первый запуск без кэша
+  \item \textbf{Codegen warm} --- повторный запуск с кэшем
+  \item \textbf{Structuring} --- прямое структурирование через LLM
 \end{itemize}
 \end{block}
 \end{column}
 
 \begin{column}{0.48\linewidth}
-\begin{block}{Качество}
+\begin{block}{Метрики качества}
 \begin{itemize}
-  \item field\_acc;
-  \item value\_acc;
-  \item overall.
+  \item \textbf{Field accuracy} --- полнота найденных полей
+  \item \textbf{Value accuracy} --- корректность значений
+  \item \textbf{Overall} --- агрегированная оценка качества
 \end{itemize}
 \end{block}
 \end{column}
@@ -392,7 +459,7 @@ Type IV & несколько атрибутов, списки значений �
 
 \begin{frame}{Результаты: временные характеристики}
 
-\small
+\normalsize
 
 \begin{table}
 \centering
@@ -410,7 +477,7 @@ Structuring, с  & 40.2525 & 27.5815 & 32.8363 \\
 \vspace{1em}
 
 \begin{block}{Наблюдение}
-Запуск с кэшем быстрее первого запуска: \textbf{в 14 раз по среднему} и \textbf{в 18 раз по медиане}.
+Запуск с кэшем быстрее первого запуска:\\ \textbf{в 14 раз по среднему} \\и \textbf{в 18 раз по медиане}.
 \end{block}
 
 \end{frame}
@@ -440,7 +507,7 @@ Structuring, с  & 40.2525 & 27.5815 & 32.8363 \\
 \centering
 
 % график средних и медианных значений field_acc, value_acc и overall для режима Codegen
-\includegraphics[width=0.9\linewidth]{images/codegen_quality_metrics_mean_median.png}
+\includegraphics[width=0.92\linewidth]{images/quality_metrics_by_source_with_overall.png}
 
 \end{frame}
 
@@ -451,7 +518,7 @@ Structuring, с  & 40.2525 & 27.5815 & 32.8363 \\
 \centering
 
 % график средних значений field_acc, value_acc и overall по веб-источникам
-\includegraphics[width=0.92\linewidth]{images/quality_metrics_by_source_with_overall.png}
+\includegraphics[width=0.9\linewidth]{images/codegen_quality_metrics_mean_median.png}
 
 \end{frame}
 
