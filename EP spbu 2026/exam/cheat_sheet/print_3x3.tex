@@ -1,0 +1,22 @@
+% !TeX program = xelatex
+\documentclass[a4paper]{article}
+
+\usepackage[
+  a4paper,
+  margin=0mm
+]{geometry}
+
+\usepackage{pdfpages}
+
+\begin{document}
+
+\includepdf[
+  pages=-,
+  nup=3x3,
+  frame=true,
+  delta=0.8mm 0.8mm,
+  clip=true,
+  pagecommand={}
+]{cheat_sheet.pdf}
+
+\end{document}
