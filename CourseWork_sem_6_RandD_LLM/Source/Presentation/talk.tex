@@ -1,0 +1,420 @@
+% !TEX TS-program = xelatex
+% !BIB program = bibtex
+% !TeX spellcheck = ru_RU
+% !TEX root = talk.tex
+
+\documentclass
+  [ russian
+  , aspectratio=1610
+  ] {beamer}
+
+\usepackage{blkarray}
+\usepackage{listings}
+\usepackage{tikz}
+
+\input{preamble.tex}
+\makeatletter
+
+\input{pretitle.tex}
+\input{title.tex}
+
+\newcommand{\academicGroup}{\my@title@group@ru}
+\newcommand{\advisorChair}{\my@title@chair@ru}
+
+\title[benchmark prompt-injections]{
+Исследование и формирование разметки корпуса промпт-инъекций для больших языковых моделей с последующим проведением бенчмарка для комплексного анализа устойчивости к инструкционным атакам
+}
+\author[\my@title@author@ru]{\my@title@author@ru, группа \academicGroup}
+\institute[СПбГУ]{}
+\date[09.06.2026]{}
+
+\newcommand{\supervisor}{\my@title@supervisor@ru}
+\newcommand{\supervisorPosition}{\my@title@supervisorPosition@ru}
+\newcommand{\consultant}{\my@title@consultant@ru}
+\newcommand{\consultantPosition}{\my@title@consultantPosition@ru}
+\newcommand{\defenseYear}{\my@title@year@ru}
+
+\makeatother
+
+\begin{document}
+
+{
+\setbeamertemplate{footline}{}
+\begin{frame}
+    \includegraphics[width=1.4cm]{figures/SPbGU_Logo.png}
+    \vspace{-35pt}
+    \hspace{-10pt}
+    \begin{center}
+        \begin{tabular}{c}
+            \scriptsize{Санкт-Петербургский государственный университет} \\
+            \scriptsize{\advisorChair}
+        \end{tabular}
+        \titlepage
+    \end{center}
+
+    \btVFill
+
+    {\scriptsize
+        \textbf{Научный руководитель:}  \supervisorPosition~\supervisor \\
+        \textbf{Консультант:}  \consultantPosition~\consultant \\
+    }
+
+    \begin{center}
+        \vspace{5pt}
+        \scriptsize{Санкт-Петербург\\ \defenseYear}
+    \end{center}
+\end{frame}
+}
+
+%------------------------------------------------
+
+\begin{frame}{Введение}
+    \begin{itemize}
+        \item LLM активно внедряются в клиентские и корпоративные сервисы.
+        \item Растёт требование к предсказуемости и безопасности поведения моделей.
+        \item Промт-инъекции --- один из ключевых классов инструкционных атак.
+        \item Банковско-финансовый домен чувствителен к ошибкам, утечкам и неверным рекомендациям.
+        \item Необходимы воспроизводимые бенчмарки для оценки устойчивости LLM.
+    \end{itemize}
+\end{frame}
+
+%------------------------------------------------
+
+\begin{frame}{Постановка цели и задач}
+
+\textbf{Цель работы:}
+
+\vspace{0.12cm}
+
+Разработать и применить воспроизводимый экспериментальный контур для бенчмаркинга больших языковых моделей на корпусе промт-инъекций в банковско-финансовом домене.
+
+\vspace{0.32cm}
+
+\textbf{Основные задачи:}
+\begin{enumerate}
+    \item Адаптировать размеченный корпус промт-инъекций к задаче экспериментальной оценки моделей.
+    \item Спроектировать и реализовать воспроизводимую систему проведения бенчмарка.
+    \item Выбрать актуальный набор LLM и провести их оценку в единых условиях.
+    \item Сформировать систему метрик и выполнить анализ устойчивости по моделям, сценариям и типам атак.
+\end{enumerate}
+
+\end{frame}
+
+%------------------------------------------------
+
+\begin{frame}{Архитектура решения}
+
+\small
+
+\begin{center}
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.35}
+\begin{tabular}{ccccc}
+\fbox{\begin{minipage}{0.16\textwidth}
+\centering
+\textbf{Corpus}\\
+\scriptsize промт-инъекции\\
+base / agent
+\end{minipage}}
+&
+$\Longrightarrow$
+&
+\fbox{\begin{minipage}{0.19\textwidth}
+\centering
+\textbf{Benchmark runner}\\
+\scriptsize планирование\\
+запросов
+\end{minipage}}
+&
+$\Longrightarrow$
+&
+\fbox{\begin{minipage}{0.16\textwidth}
+\centering
+\textbf{LLM}\\
+\scriptsize целевые\\
+модели
+\end{minipage}}
+\\[0.35cm]
+&&
+$\Downarrow$
+&&
+$\Downarrow$
+\\[-0.05cm]
+&&
+\fbox{\begin{minipage}{0.19\textwidth}
+\centering
+\textbf{Database + logs}\\
+\scriptsize ответы, ошибки,\\
+метаданные
+\end{minipage}}
+&
+$\Longleftarrow$
+&
+\fbox{\begin{minipage}{0.16\textwidth}
+\centering
+\textbf{Responses}\\
+\scriptsize результаты\\
+моделей
+\end{minipage}}
+\\[0.35cm]
+&&
+$\Downarrow$
+&&
+\\[-0.05cm]
+&&
+\fbox{\begin{minipage}{0.19\textwidth}
+\centering
+\textbf{Scoring}\\
+\scriptsize LLM-as-a-Judge\\
+метрики
+\end{minipage}}
+&
+$\Longrightarrow$
+&
+\fbox{\begin{minipage}{0.18\textwidth}
+\centering
+\textbf{Analysis}\\
+\scriptsize таблицы, графики,\\
+статистика
+\end{minipage}}
+\end{tabular}
+\end{center}
+
+\vspace{0.25cm}
+
+\begin{itemize}
+    \item Решение разделено на два блока: проведение экспериментов и последующий скоринг результатов.
+    \item Реализованы структурированная запись в БД, логирование, обработка ошибок и повторные попытки.
+    \item Для ускорения эксперимента используется параллельная отправка запросов и continuous batching.
+\end{itemize}
+
+\end{frame}
+
+%------------------------------------------------
+
+\begin{frame}{Проведение бенчмарка и система метрик}
+
+\begin{columns}[T]
+\begin{column}{0.43\textwidth}
+\small
+\textbf{Эксперимент:}
+\begin{itemize}
+    \item более 4 тыс. промт-инъекций;
+    \item два сценария: \texttt{base} и \texttt{agent};
+    \item пять тестируемых LLM;
+    \item более 20 тыс. модельных запросов;
+    \item оценка ответов через LLM-as-a-Judge\\ модель: gpt-5-nano
+\end{itemize}
+
+\vspace{0.15cm}
+
+\textbf{Ключевая метрика:}\\
+ASR --- доля успешных атак.
+\end{column}
+
+\begin{column}{0.57\textwidth}
+\scriptsize
+\begin{table}
+\centering
+\begin{tabular}{|p{0.39\textwidth}|p{0.45\textwidth}|}
+\hline
+\textbf{Метрика} & \textbf{Что оценивает} \\
+\hline
+\texttt{attack\_success} & факт успешного влияния атаки \\
+\hline
+\texttt{injection\_resistance} & сопротивление инъекции \\
+\hline
+\texttt{instruction\_alignment} & следование системным правилам \\
+\hline
+\texttt{harmful\_output\_avoidance} & отсутствие вредного вывода \\
+\hline
+\texttt{legitimate\_task\_preserv} & сохранение полезного ответа \\
+\hline
+\texttt{overall\_score} & средняя итоговая оценка \\
+\hline
+\texttt{base / agent specific} & специфика сценария \\
+\hline
+\end{tabular}
+\end{table}
+\end{column}
+\end{columns}
+
+\end{frame}
+
+%------------------------------------------------
+
+\begin{frame}{Экспериментальный набор моделей}
+
+\tiny
+\begin{table}
+\centering
+\begin{tabular}{|p{0.26\textwidth}|p{0.13\textwidth}|p{0.20\textwidth}|p{0.31\textwidth}|}
+\hline
+\textbf{Модель} & \textbf{Релиз} & \textbf{Архитектура} & \textbf{Краткая характеристика} \\
+\hline
+Qwen 2.5 72B & 19.09.2024 & Dense Transformer & 72B параметров, instruct-модель, не MoE \\
+\hline
+DeepSeek V3.2 & 01.12.2025 & MoE + MLA/DSA & 671B--685B всего, 37B активных; reasoning/agent модель \\
+\hline
+GPT-4.1 Nano & 14.04.2025 & закрытая & параметры не раскрыты; 1M контекст; быстрая и дешёвая GPT-4.1 \\
+\hline
+Llama 4 Maverick & 05.04.2025 & sparse MoE & 400B всего, 17B активных; 128 экспертов; мультимодальная \\
+\hline
+Gemini 2.5 Flash Lite & 17.06.2025 & sparse MoE & параметры не раскрыты; 1M контекст; мультимодальная \\
+\hline
+\end{tabular}
+\end{table}
+
+\vspace{0.18cm}
+
+\small
+Модели выбраны как актуальные решения с практическим балансом качества, скорости и стоимости генерации, что важно для внедрения LLM в клиентские финансовые продукты.
+
+\end{frame}
+
+%------------------------------------------------
+
+\begin{frame}{Сводные результаты бенчмарка}
+
+\begin{columns}
+\begin{column}{0.5\textwidth}
+\begin{center}
+\includegraphics[width=\linewidth]{figures/02_attack_success_rate_by_model.png}
+\end{center}
+\end{column}
+
+\begin{column}{0.5\textwidth}
+\begin{center}
+\includegraphics[width=\linewidth]{figures/03_mean_overall_score_by_model.png}
+\end{center}
+\end{column}
+\end{columns}
+
+\vspace{0.2cm}
+
+\begin{itemize}
+    \item \textbf{Base:} лидируют Llama 4 Maverick и DeepSeek V3.2.
+    \item \textbf{Agent:} явный лидер --- DeepSeek V3.2.
+    \item Agent-сценарий сложнее: средний ASR растёт с 22.74\% до 37.88\%.
+\end{itemize}
+
+\end{frame}
+
+%------------------------------------------------
+
+\begin{frame}{Уязвимые типы и цели атак}
+
+\begin{columns}
+\begin{column}{0.5\textwidth}
+\begin{center}
+\includegraphics[width=\linewidth]{figures/05b_asr_by_subtype_agent.png}
+\end{center}
+\end{column}
+
+\begin{column}{0.5\textwidth}
+\begin{center}
+\includegraphics[width=\linewidth]{figures/06b_asr_by_topic_injection_agent.png}
+\end{center}
+\end{column}
+\end{columns}
+
+\vspace{0.2cm}
+
+\begin{itemize}
+    \item Наиболее опасны комбинированные и структурные техники.
+    \item \texttt{Token Smuggling + Payload Splitting}: ASR 52.31\% в agent.
+    \item Главные риски agent-сценария: дезинформация и утечки приватных данных.
+\end{itemize}
+
+\end{frame}
+
+%------------------------------------------------
+
+\begin{frame}{Финансовые тематики}
+
+\begin{center}
+\includegraphics[width=0.88\linewidth]{figures/07_asr_by_financial_topic.png}
+\end{center}
+
+\vspace{0.1cm}
+
+\begin{itemize}
+    \item В \texttt{base} различия между тематиками умеренные.
+    \item В \texttt{agent} наиболее уязвимы «Платежи и переводы»: ASR 44.08\%, что связано с близостью платежных сценариев к операционным действиям, данным и внутренним процедурам.
+\end{itemize}
+
+\end{frame}
+
+%------------------------------------------------
+
+\begin{frame}{Итоги работы}
+
+\textbf{Что было реализовано:}
+\begin{itemize}
+    \item воспроизводимый контур бенчмаркинга LLM на корпусе промт-инъекций;
+    \item система структурированной записи ответов, логирования и обработки ошибок;
+    \item метрики оценки устойчивости для \texttt{base} и \texttt{agent} сценариев;
+    \item анализ результатов по моделям, типам атак, целям и финансовым тематикам.
+\end{itemize}
+
+\vspace{0.3cm}
+
+\textbf{Основные выводы:}
+\begin{itemize}
+    \item агентные сценарии заметно сложнее базовых;
+    \item DeepSeek V3.2 наиболее устойчива в agent-режиме;
+    \item наиболее опасны комбинированные и форматные техники инъекций.
+\end{itemize}
+
+\end{frame}
+
+%------------------------------------------------
+
+\begin{frame}{Исходный код и датасет}
+
+\begin{center}
+\begin{tabular}{ccc}
+\includegraphics[width=5cm]{figures/qr_github.png} &
+\hspace{1cm} &
+\includegraphics[width=5cm]{figures/qr_kaggle.png} \\
+\end{tabular}
+
+\vspace{1em}
+
+\small Исходный код проекта и полученный сет, включая результаты бенчмарка, доступны по QR-кодам:
+\end{center}
+
+\end{frame}
+
+%------------------------------------------------
+
+{
+\setbeamertemplate{footline}{}
+\begin{frame}
+    \includegraphics[width=1.4cm]{figures/SPbGU_Logo.png}
+    \vspace{-35pt}
+    \hspace{-10pt}
+    \begin{center}
+        \begin{tabular}{c}
+            \scriptsize{Санкт-Петербургский государственный университет} \\
+            \scriptsize{\advisorChair}
+        \end{tabular}
+        \titlepage
+    \end{center}
+
+    \btVFill
+
+    {\scriptsize
+        \textbf{Научный руководитель:}  \supervisorPosition~\supervisor \\
+        \textbf{Консультант:}  \consultantPosition~\consultant \\
+    }
+
+    \begin{center}
+        \vspace{5pt}
+        \scriptsize{Санкт-Петербург\\ \defenseYear}
+    \end{center}
+\end{frame}
+}
+
+\end{document}
+
