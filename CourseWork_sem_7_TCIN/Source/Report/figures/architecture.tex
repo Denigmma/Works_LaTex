@@ -1,0 +1,29 @@
+\begin{tikzpicture}[x=1cm,y=1cm,>=Stealth,font=\small,
+ b/.style={draw=ink!70,rounded corners=2pt,align=center,minimum height=0.93cm,inner sep=4pt,fill=white,text width=5.1cm},
+ w/.style={b,text width=8.3cm},
+ p/.style={->,semithick,draw=ink!84},
+ k/.style={font=\footnotesize,fill=white,inner sep=1.5pt}]
+\node[b] (ctx) at (-3,0) {Запрос, история действий,\\результат вызова};
+\node[b] (cat) at (3,0) {Названия, описания\\и параметры функций};
+\node[b,fill=sea!8] (enc) at (-3,-1.55) {Энкодер контекста с LoRA\\и проекция в $\R^{128}$};
+\node[b,fill=sea!8] (tools) at (3,-1.55) {Общий энкодер без адаптера,\\проекция и вектор \nulltool};
+\node[w] (z) at (0,-3.3) {Перекрёстное внимание по каталогу,\\остаточная связь и нормализация, $z_t\in\R^{128}$};
+\node[b,fill=wine!7] (q) at (-1.9,-4.95) {Оценка выполненного шага\\$q_t\in[0,1]^4$};
+\node[w] (j) at (0,-6.5) {Общее представление $s_t=[z_t\,\Vert\,q_t]\in\R^{132}$};
+\node[b] (c) at (-3,-8.25) {Выбор стратегии\\$p_t(c)$};
+\node[b,fill=wine!7] (u) at (3,-8.25) {Оценка каждой пары $(c,u)$\\$p_t(u\mid c)$ и $\widehat{\Delta}_t(c,u)$};
+\node[w] (g) at (0,-10.05) {Выбор $\hat c$, затем $\hat u$. Проверка $\widehat{\Delta}_t(\hat c,\hat u)>0$};
+\node[b] (yes) at (-3,-11.65) {Результат инструмента\\и подсказка $(q_t,\hat c,\hat u)$};
+\node[b] (no) at (3,-11.65) {Исходный результат\\инструмента};
+\node[w,fill=sea!8] (end) at (0,-13.2) {Следующее обращение к основной языковой модели};
+\draw[p] (ctx)--(enc);\draw[p] (cat)--(tools);
+\draw[p] (enc)--(enc|-z.north) node[k,midway]{запрос};
+\draw[p] (tools)--(tools|-z.north) node[k,midway]{ключи и значения};
+\draw[p] (q|-z.south)--(q);\draw[p] (q)--(q|-j.north);
+\draw[p] ($(z.south)+(2,0)$)--($(j.north)+(2,0)$) node[k,midway]{$z_t$};
+\draw[p] (c|-j.south)--(c);\draw[p] (u|-j.south)--(u) node[k,midway]{$s_t$, код стратегии};
+\draw[p] (tools.east)--(6.3,-1.55) -- (6.3,-8.25) node[k,midway,rotate=90]{векторы инструментов} --(u.east);
+\draw[p] (c)--(c|-g.north);\draw[p] (u)--(u|-g.north);
+\draw[p] (yes|-g.south)--(yes) node[k,midway]{да};\draw[p] (no|-g.south)--(no) node[k,midway]{нет};
+\draw[p] (yes)--(yes|-end.north);\draw[p] (no)--(no|-end.north);
+\end{tikzpicture}

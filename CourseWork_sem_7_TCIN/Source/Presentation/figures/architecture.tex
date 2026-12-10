@@ -1,0 +1,18 @@
+\begin{tikzpicture}[x=1cm,y=1cm,>=Stealth,font=\small,
+ b/.style={draw=ink!75,rounded corners=2pt,align=center,minimum height=0.95cm,inner sep=3pt,fill=white,text width=5.45cm},
+ p/.style={->,semithick,draw=ink!90},
+ k/.style={font=\footnotesize,fill=white,inner sep=1pt}]
+\node[b,fill=sea!9] (h) at (-3.35,0) {История и результат вызова\\Энкодер с LoRA};
+\node[b,fill=sea!9] (v) at (3.35,0) {Схемы функций и \texttt{NO\_TOOL}\\Энкодер схем без адаптера};
+\node[b,text width=9.6cm] (z) at (0,-1.50) {Перекрёстное внимание по каталогу, 4 головы\\Представление состояния $z_t\in\mathbb R^{128}$};
+\node[b,fill=wine!7] (q) at (-3.35,-3.0) {Диагностика $q_t\in[0,1]^4$\\Оценка выполненного шага};
+\node[b] (s) at (3.35,-3.0) {Совместное представление\\$s_t=[z_t\,\Vert\,q_t]\in\mathbb R^{132}$};
+\node[b] (c) at (-3.35,-4.65) {Выбор стратегии $\hat c$\\по распределению $p_t(c)$};
+\node[b] (u) at (3.35,-4.65) {Для каждой пары $(c,u)$\\ранг по $p_t(u\mid c)$ и эффект $\widehat\Delta_t(c,u)$};
+\node[b,fill=wine!7,text width=12.15cm] (g) at (0,-6.18) {Выбираем инструмент $\hat u$ для $\hat c$. Если $\widehat\Delta_t(\hat c,\hat u)>0$, передаём подсказку $(q_t,\hat c,\hat u)$. Следующее действие выбирает основная LLM.};
+\draw[p] (h)--(h|-z.north);\draw[p] (v)--(v|-z.north);
+\draw[p] (q|-z.south)--(q);\draw[p] (s|-z.south)--(s);\draw[p] (q)--(s);
+\draw[p] (v.east)--(6.7,0)--(6.7,-4.65) node[k,midway,rotate=90]{векторы функций}--(u.east);
+\draw[p] (s)--(u);\draw[p] (s.south) --++(0,-0.28) -| (c.north);
+\draw[p] (c)--(c|-g.north);\draw[p] (u)--(u|-g.north);
+\end{tikzpicture}

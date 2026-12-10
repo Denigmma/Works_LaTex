@@ -1,0 +1,17 @@
+\begin{tikzpicture}[x=1cm,y=1cm,font=\small\sffamily,
+ box/.style={draw=sea,rounded corners=2pt,fill=ice,text width=4.5cm,minimum height=1.04cm,align=center},
+ a/.style={-{Stealth[length=2mm]},draw=black!75,semithick}]
+\node[box] (user) at (0,0){Пользовательская реплика\\и история диалога};
+\node[box] (actor) at (0,-1.85){Решение основной LLM};
+\node[box] (out) at (6.6,-1.85){Ответ и проверка хода};
+\node[box] (call) at (0,-3.85){Исполнение операций\\в копии среды};
+\node[box,fill=blush,draw=wine] (adv) at (6.6,-3.85){TCIN при подключении\\оценка и выбор сообщения};
+\node[box] (obs) at (3.3,-5.95){Добавление в историю\\результата и подсказки\\при ее наличии};
+\draw[a] (user)--(actor);
+\draw[a] (actor)--node[above,font=\scriptsize]{ответ}(out);
+\draw[a] (actor)--node[right,font=\scriptsize]{вызовы функций}(call);
+\draw[a] (call)--(adv);
+\draw[a] (call.south)--++(0,-.55)-|(2.15,-5.3);
+\draw[a] (adv.south)--++(0,-.55)-|(4.45,-5.3);
+\draw[a] (obs.west)--++(-4.4,0)|-(actor.west);
+\end{tikzpicture}

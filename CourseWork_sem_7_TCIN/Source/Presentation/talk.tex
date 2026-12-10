@@ -1,0 +1,273 @@
+% !TEX TS-program = xelatex
+% !BIB program = bibtex
+% !TeX spellcheck = ru_RU
+% !TEX root = talk.tex
+
+\documentclass
+  [ russian
+  , aspectratio=1610 % Для защит онлайн лучше использовать разрешение не 4х3
+  ] {beamer}
+\usepackage{qrcode}
+\usepackage{listings}
+
+
+\input{preamble.tex}
+\usetikzlibrary{arrows.meta,positioning}
+\definecolor{wine}{HTML}{941F38}
+\definecolor{sea}{HTML}{17656F}
+\definecolor{ink}{HTML}{22313B}
+\newcommand{\pct}{п.\,п.}
+\renewcommand{\arraystretch}{1.2}
+
+\makeatletter
+
+\input{pretitle.tex}
+\input{title.tex}
+
+\newcommand{\academicGroup}{\my@title@group@ru}
+\newcommand{\advisorChair}{\my@title@chair@ru}
+% То, что в квадратных скобках, отображается внизу по центру каждого слайда.
+\title[TCIN]{\my@title@title@ru}
+% То, что в квадратных скобках, отображается в левом нижнем углу.
+\author[\my@title@author@ru]{\my@title@author@ru, группа \academicGroup}
+\institute[СПбГУ]{}
+\date[2026]{}
+\newcommand{\supervisor}{\my@title@supervisor@ru}
+\newcommand{\supervisorPosition}{\my@title@supervisorPosition@ru}
+\newcommand{\consultant}{\my@title@consultant@ru}
+\newcommand{\consultantPosition}{\my@title@consultantPosition@ru}
+\newcommand{\reviewer}{\my@title@reviewer@ru}
+\newcommand{\reviewerPosition}{\my@title@reviewerPosition@ru}
+\newcommand{\defenseYear}{\my@title@year@ru}
+
+\makeatother
+
+
+\begin{document}
+\hyphenpenalty=10000
+{
+\setbeamertemplate{footline}{}
+% Лого университета или организации, отображается в шапке титульного листа
+\begin{frame}
+    \includegraphics[width=1.4cm]{figures/SPbGU_Logo.png}
+    \vspace{-35pt}
+    \hspace{-10pt}
+    \begin{center}
+        \begin{tabular}{c}
+            \scriptsize{Санкт-Петербургский государственный университет} \\
+            \scriptsize{\advisorChair}
+        \end{tabular}
+        \titlepage
+    \end{center}
+
+    \btVFill
+
+    {\scriptsize
+        % У научного руководителя должна быть указана научная степень
+        \textbf{Научный руководитель:}  \supervisorPosition~\supervisor \\
+    }
+    \makeatother
+    \begin{center}
+        \vspace{5pt}
+        \scriptsize{Санкт-Петербург\\ \defenseYear}
+    \end{center}
+\end{frame}
+}
+
+
+
+\begin{frame}{Введение}
+    Пользователь просит перенести встречу на другой день. Агент обращается к календарю и находит свободное время.
+    \vspace{0.35cm}
+    \begin{center}
+    \begin{tikzpicture}[>=Stealth,every node/.style={font=\small,align=center},
+      b/.style={draw=ink!65,rounded corners=2pt,minimum height=1.1cm,text width=3.8cm}]
+      \node[b,fill=sea!9] (a) at (-4.65,0) {Найден подходящий\\промежуток времени};
+      \node[b] (b) at (0,0.9) {Только сообщить\\свободное время};
+      \node[b] (c) at (0,-0.9) {Изменить запись\\в календаре};
+      \node[b,fill=wine!7] (d) at (4.65,0.9) {Встреча осталась\\на прежнем месте};
+      \node[b,fill=sea!9] (e) at (4.65,-0.9) {Проверить изменение\\и сообщить результат};
+      \draw[->] (a.east)--(b.west);\draw[->] (a.east)--(c.west);
+      \draw[->] (b)--(d);\draw[->] (c)--(e);
+    \end{tikzpicture}
+    \end{center}
+    \vspace{0.3cm}
+    \textbf{Вопрос исследования.} Можно ли по результату выполненного шага определить, какую рекомендацию передать агенту и будет ли она полезна?
+\end{frame}
+
+\begin{frame}{Цель и задачи работы}
+    \textbf{Цель работы} состоит в разработке модели, которая корректирует траекторию LLM-агента с учётом доступных инструментов и ожидаемой пользы рекомендации.
+    \vspace{0.45cm}
+
+    \textbf{Основные задачи}
+    \begin{enumerate}
+        \item Изучить методы оценки действий и корректировки работы агента.
+        \item Сформировать корпус промежуточных состояний с разметкой альтернативных продолжений.
+        \item Разработать архитектуру TCIN и сравнить варианты с разными энкодерами.
+        \item Подключить модель к агентным системам и провести предварительную оценку на многошаговых заданиях.
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}{Существующие подходы}
+    \centering
+    \begin{tabular}{@{}lp{9.6cm}@{}}
+        \toprule
+        Метод & Основная задача\\
+        \midrule
+        AgentPRM & Оценка прогресса и перспективности состояния\\
+        COTA & Сравнение предложенного действия с альтернативами\\
+        VoS & Оценка пользы вмешательства в текущий момент\\
+        SURE-Act & Выбор дальнейшего поведения агента\\
+        TRACER & Подбор инструментов с учётом истории действий\\
+        \bottomrule
+    \end{tabular}
+    \vspace{0.48cm}
+
+    \begin{minipage}{0.91\linewidth}
+        \textbf{Особенность архитектуры TCIN.} По оценкам выполненного шага модель выбирает стратегию и подходящий для неё инструмент. Для этой пары TCIN прогнозирует, как изменится вероятность решения задачи, если передать рекомендацию агенту.
+    \end{minipage}
+\end{frame}
+
+\begin{frame}{Формирование обучающей выборки}
+    \begin{center}
+    \begin{tabular}{@{}lrrrr@{}}
+        \toprule
+        Источник & Обучение & Валидация & Тест & Всего\\
+        \midrule
+        Состояния на основе $\tau$-bench & 1\,512 & 44 & 444 & 2\,000\\
+        Service World & 192 & 48 & 48 & 288\\
+        \midrule
+        Всего & 1\,704 & 92 & 492 & 2\,288\\
+        \bottomrule
+    \end{tabular}
+    \end{center}
+    \vspace{0.22cm}
+    В Service World программный агент может проигнорировать совет. Из каждого состояния запускаем 5 вариантов с разными подсказками и контроль без сообщения. На каждый вариант приходится 3 повтора. Всего получено 5\,184 продолжения.
+    \[
+        d(h,f)=\frac{1}{3}\sum_{k=1}^3
+        \bigl(Y_k(h,f)-Y_k(h,\varnothing)\bigr).
+    \]
+    \small Сравниваем продолжения из одной истории $h$ с подсказкой $f$ и без неё. При выполнении всех требований задания $Y=1$, в остальных случаях $Y=0$.
+\end{frame}
+
+\begin{frame}{Архитектура TCIN}
+    \centering
+    \input{figures/architecture}
+\end{frame}
+
+\begin{frame}{Обучение и оценка на отложенных состояниях}
+    \[
+     L=L_{q}+L_{c}+L_{u}
+        +L_{\mathrm{pair}}+L_{\Delta}.
+    \]
+    \small
+    Первые 3 слагаемых отвечают за диагностику, выбор стратегии и инструмента. При наличии разметки добавляем потери на сравнении пар и оценке эффекта. Для контекста используем LoRA ранга 8.
+    \vspace{0.2cm}
+    \begin{center}
+    \begin{tabular}{@{}llrrrr@{}}
+        \toprule
+        Энкодер & Веса & Стратегия & Стратегия и инструмент & MRR & MAE\\
+        \midrule
+        Harrier 270M & FP16 & 0,980 & 0,659 & 0,826 & 0,119\\
+        Harrier 0,6B & FP16 & 0,980 & 0,843 & 0,923 & \textbf{0,085}\\
+        Qwen3 4B & NF4 & \textbf{0,990} & \textbf{0,868} & \textbf{0,934} & 0,093\\
+        Qwen3 8B & NF4 & 0,980 & 0,848 & 0,925 & 0,093\\
+        \bottomrule
+    \end{tabular}
+    \end{center}
+    \vspace{0.12cm}
+    Совместная точность и MRR рассчитаны по 492 состояниям. Для MRR задана эталонная стратегия. MAE рассчитана по 240 оценкам эффекта в Service World.
+\end{frame}
+
+\begin{frame}{Постановка предварительного эксперимента}
+    \textbf{Workbench v2.} В каждом из 80 сценариев пользователь обращается к агенту 2 раза. При уточнении запроса сохраняются история и состояние среды.
+    \vspace{0.18cm}
+    \begin{itemize}
+        \item 10 групп заданий, включая календарь, бронирования, проверку счетов, сверку остатков, работу с документами и исправление кода.
+        \item 5 основных LLM. Для каждой используются Native, LangGraph и Codex CLI.
+        \item 3 режима работы. Контроль без подсказок, TCIN Harrier 0,6B и TCIN Qwen3 8B.
+    \end{itemize}
+    \vspace{0.26cm}
+    \textbf{Всего 3\,600 эпизодов.} Для каждого сочетания условий учитываем одну итоговую траекторию. Для зачёта должны пройти проверки обоих запросов. Незавершённые задания получают 0.
+\end{frame}
+
+\begin{frame}{Результаты предварительного эксперимента}
+    \begin{center}
+    \small
+    \begin{tabular}{@{}llrrr@{}}
+        \toprule
+        Основная LLM & Формат & Без TCIN & Harrier 0,6B & Qwen3 8B\\
+        \midrule
+        Qwen3 14B & FP8 & 22 & 32 & \textbf{46}\\
+        Qwen3 32B & FP8 & 43 & 39 & \textbf{49}\\
+        DeepSeek V4.1 Flash & FP8 & 69 & 72 & \textbf{74}\\
+        GPT-6 Luna & н.\,д. & \textbf{80} & 76 & 79\\
+        Claude Haiku 5.5 & н.\,д. & \textbf{80} & 77 & 76\\
+        \midrule
+        \multicolumn{2}{l}{Всего из 1\,200} & 294 & 296 & 324\\
+        \multicolumn{2}{l}{Доля полностью решённых задач} & 24,50\,\% & 24,67\,\% & 27,00\,\%\\
+        \bottomrule
+    \end{tabular}
+    \end{center}
+    \small Для каждой LLM рассмотрено 240 эпизодов на режим. В 104 парах с различным исходом задача решена в 67 случаях с TCIN Qwen3 8B и в 37 случаях без неё. Прирост составил $+2{,}50$~\pct{} Границы 95\%-го интервала по группам заданий составляют $-0{,}58$ и $+6{,}08$~\pct
+
+    \vspace{0.12cm}
+    Для 974 сочетаний, завершённых во всех режимах, доли успеха составили 29,47\,\%, 29,06\,\% и 31,21\,\% соответственно.
+\end{frame}
+
+\begin{frame}{Анализ полученных результатов}
+    \centering
+    Изменение числа решённых задач с TCIN Qwen3 8B относительно контроля
+
+    \vspace{0.12cm}
+    \input{figures/by-task}
+    \vspace{0.08cm}
+    \begin{center}
+    \small
+    \begin{tabular}{@{}lrrr@{}}
+        \toprule
+        Режим & Вызовы LLM & Подсказки & Время вызова TCIN, мс\\
+        \midrule
+        Без TCIN & 5,57 & 0 & н.\,п.\\
+        Harrier 0,6B & 5,58 & 2,69 & 103,6\\
+        Qwen3 8B & 5,66 & 3,67 & 874,1\\
+        \bottomrule
+    \end{tabular}
+    \end{center}
+    \raggedright\small Число вызовов и подсказок усреднено по эпизодам. Время одного вычисления измерено на Apple Metal без ожидания ответа LLM. Для Harrier использован FP16, для Qwen3 веса NF4 развёрнуты в FP16.
+\end{frame}
+
+\begin{frame}{Результаты и дальнейшая работа}
+    \textbf{По результатам работы} разработана архитектура TCIN и предложен способ обучения на альтернативных продолжениях траекторий. При подключении TCIN Qwen3 8B число решённых задач увеличилось во всех 3 агентных системах.
+    \vspace{0.42cm}
+
+    \textbf{Планы по дальнейшей работе над ВКР}
+    \begin{itemize}
+        \item Расширить набор основных LLM и агентных систем. Включить в сравнение TCIN на основе Qwen3 4B.
+        \item Дополнить проверку оценкой обоснованности ответов, необходимых и лишних действий.
+        \item Выделить случаи, когда агент учитывает рекомендацию, и сопоставить дальнейшие траектории решения.
+        \item Сравнить изменение качества и полного времени выполнения задания.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Материалы работы}
+    \begin{columns}[T]
+        \begin{column}{0.47\linewidth}
+            \centering
+            \qrcode[height=3.55cm]{https://github.com/Denigmma/TCIN-harness-optimization}
+
+            \vspace{0.35cm}
+            \href{https://github.com/Denigmma/TCIN-harness-optimization}{Программная реализация}
+        \end{column}
+        \begin{column}{0.47\linewidth}
+            \centering
+            \qrcode[height=3.55cm]{https://www.kaggle.com/datasets/denismuradyan/tcin-harness-optimization}
+
+            \vspace{0.35cm}
+            \href{https://www.kaggle.com/datasets/denismuradyan/tcin-harness-optimization}{Корпус и задания}
+        \end{column}
+    \end{columns}
+    \vspace{0.8cm}
+    \centering\large Спасибо за внимание!
+\end{frame}
+\end{document}

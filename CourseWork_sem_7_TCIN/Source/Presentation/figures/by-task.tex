@@ -1,0 +1,8 @@
+\begin{tikzpicture}[x=.22cm,y=.56cm,font=\small]
+\draw[ink,thin] (0,-.55)--(0,2.55);
+\foreach \name/\n/\lab/\y/\col in {Проверка счетов/10/+10/2/sea,Сверка остатков/18/+18/1/sea,Остальные 8 групп/2/+2/0/sea}{
+ \node[anchor=east] at (-6.6,\y) {\name};
+ \fill[\col] (0,\y-.27) rectangle (\n,\y+.27);
+ \ifnum\n>0 \node[anchor=west] at (\n,\y) {$\lab$};\else \node[anchor=east] at (\n,\y) {$\lab$};\fi
+}
+\end{tikzpicture}
