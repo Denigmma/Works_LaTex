@@ -1,0 +1,32 @@
+\begin{tikzpicture}[x=1cm,y=1cm,font=\small,
+ b/.style={draw=sea,rounded corners=2pt,fill=ice,text width=3.45cm,align=center,minimum height=1.06cm},
+ p/.style={b,draw=wine,fill=blush},a/.style={-{Stealth[length=2mm]},draw=black!75,semithick}]
+\node[b] (h) at (0,0){Диалог, вызовы,\\результат шага};
+\node[b] (t) at (0,-1.8){Текущий набор\\схем инструментов};
+\node[b] (e) at (4.42,0){Энкодер с LoRA\\до 384 токенов};
+\node[b] (u) at (4.42,-1.8){Энкодер без LoRA\\до 128 на схему};
+\node[b] (z) at (8.95,-.85){Перекрестное\\внимание, $z\in\mathbb R^{128}$};
+\node[p] (q) at (13.35,-.85){Оценки аспектов\\$q=\sigma(g_q(z))$};
+\node[b] (s) at (11.15,-2.65){Признаки $[z\,;\,q]$};
+\node[p] (c) at (13.35,-4.55){Стратегия\\$p(c)$};
+\node[b,text width=5.1cm] (pair) at (6.6,-4.55){Признаки пары\\$[z\,;\,q\,;\,\text{код } c\,;\,\text{схема }u]$};
+\node[p] (r) at (4.35,-6.25){Ранг инструмента\\$p(u\mid c)$};
+\node[p] (f) at (8.95,-6.25){Прогноз эффекта\\$\widehat\Delta(c,u)$};
+\node[b,text width=3.45cm] (end) at (13.35,-6.8){Передать $(\hat c,\hat u)$ и $q$\\при $\widehat\Delta(\hat c,\hat u)>0$};
+\node[b,text width=2.6cm] (act) at (0,-7.2){Следующий\\шаг агента};
+\draw[a] (h)--(e);\draw[a] (t)--(u);
+\draw[a] (e.east)--++(.34,0)|-([yshift=3mm]z.west);
+\draw[a] (u.east)--++(.34,0)|-([yshift=-3mm]z.west);
+\draw[a] (z.south)--++(0,-.52)-|([xshift=-1cm]s.north);
+\draw[a] (q.south)--++(0,-.52)-|([xshift=1cm]s.north);
+\draw[a] (z)--(q);
+\draw[a] (u.south)--(u.south|-pair.north);
+\draw[a] (s.south)--++(0,-.3)-|(8.4,-4.02);
+\draw[a] (s.east)-|(c.north);
+\draw[a] (pair.south)--++(0,-.28)-|(r.north);
+\draw[a] (pair.south)--++(0,-.28)-|(f.north);
+\draw[a] (c)--(end);
+\draw[a] (f.east)--++(.34,0)|-(end.west);
+\draw[a] (r.south)--++(0,-.78)-|([xshift=-1.05cm]end.south);
+\draw[a] (end.south)--++(0,-.96)-|(act.south);
+\end{tikzpicture}

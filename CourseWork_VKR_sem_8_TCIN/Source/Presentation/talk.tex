@@ -1,0 +1,339 @@
+% !TEX TS-program = xelatex
+% !TeX spellcheck = ru_RU
+\documentclass[russian,aspectratio=1610]{beamer}
+\usepackage{listings}
+\usepackage{tikz}
+\usepackage{tabularx}
+\usepackage{qrcode}
+\input{preamble.tex}
+\usetikzlibrary{arrows.meta}
+\definecolor{wine}{HTML}{862837}
+\definecolor{sea}{HTML}{175869}
+\definecolor{ice}{HTML}{ECF3F4}
+\definecolor{blush}{HTML}{F8EDEE}
+\newcommand{\hi}[1]{\textcolor{wine}{\textbf{#1}}}
+\newcommand{\pic}[2]{\includegraphics[width=#1\linewidth,height=.76\textheight,keepaspectratio]{figures/#2}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\renewcommand{\arraystretch}{1.24}
+\makeatletter
+\input{pretitle.tex}
+\input{title.tex}
+\newcommand{\academicGroup}{\my@title@group@ru}
+\newcommand{\advisorChair}{\my@title@chair@ru}
+\title[Метауправление LLM-агентов]{\my@title@title@ru}
+\author[Мурадян Д. С.]{\my@title@author@ru, группа \academicGroup}
+\institute[СПбГУ]{}
+\date[2027]{}
+\newcommand{\supervisor}{\my@title@supervisor@ru}
+\newcommand{\supervisorPosition}{\my@title@supervisorPosition@ru}
+\newcommand{\defenseYear}{\my@title@year@ru}
+\makeatother
+\begin{document}
+{
+\setbeamertemplate{footline}{}
+\begin{frame}
+    \includegraphics[width=1.4cm]{figures/SPbGU_Logo.png}
+    \vspace{-35pt}
+    \begin{center}
+        \scriptsize Санкт-Петербургский государственный университет\\
+        \advisorChair
+    \end{center}
+    \vspace{.3cm}
+    \begin{center}
+        {\large\color{wine}\inserttitle\par}
+        \vspace{.5cm}
+        {\normalsize\insertauthor\par}
+        \vspace{.15cm}
+        {\small Выпускная квалификационная работа\par}
+    \end{center}
+    \btVFill
+    {\scriptsize\textbf{Научный руководитель}\quad\supervisorPosition~\supervisor\par}
+    \begin{center}
+        \scriptsize Санкт-Петербург\\\defenseYear
+    \end{center}
+\end{frame}
+}
+
+\begin{frame}{Введение}
+\hi{Задача пользователя}\par
+Подобрать и забронировать самый дешевый вариант с учетом всех сборов и установленного лимита.
+\medskip
+\begin{center}
+\begin{tikzpicture}[x=1cm,y=1cm,font=\small,
+ b/.style={draw=sea,fill=ice,rounded corners=2pt,text width=3.9cm,minimum height=1.6cm,align=center},
+ a/.style={-{Stealth[length=2mm]},semithick}]
+\node[b] (a) at (0,0){Агент получил варианты\\и базовые цены};
+\node[b,draw=wine,fill=blush] (b) at (5,0){Не хватает правила\\расчета сборов};
+\node[b] (c) at (10,0){Рекомендация открыть\\действующий документ};
+\draw[a] (a)--(b);\draw[a] (b)--(c);
+\end{tikzpicture}
+\end{center}
+\medskip
+Само обращение к поиску уместно. При этом данных для бронирования пока недостаточно.
+\medskip
+
+\hi{Вопрос исследования}\quad В каких случаях дополнительная рекомендация изменяет результат всей задачи?
+\end{frame}
+
+\begin{frame}{Цель и задачи работы}
+\hi{Цель работы}\quad Разработать и исследовать архитектуру корректировки траекторий LLM-агентов после получения результата инструмента.
+\medskip
+\begin{enumerate}
+\item Изучить подходы к оценке шагов и выбору инструментов.
+\item Сформировать корпус с альтернативными продолжениями.
+\item Реализовать TCIN и обучить модели нескольких размеров.
+\item Проверить вклад компонент и перенос на незнакомые API.
+\item Сопоставить результаты с исходными агентами при одинаковых заданиях и оценить затраты времени.
+\end{enumerate}
+\end{frame}
+
+\begin{frame}{Существующие подходы}
+\begin{tabularx}{\linewidth}{lY}\toprule
+Метод & Что оценивается или изменяется\\\midrule
+AgentPRM & Перспективность состояния и прогресс агента\\
+COTA & Следующее предложенное действие в сравнении с альтернативами\\
+VoS & Ожидаемая польза вмешательства в данной точке\\
+SURE-Act & Допустимые варианты поведения и их последствия\\
+TRACER & Состав доступного списка инструментов с учетом истории\\\bottomrule
+\end{tabularx}
+\medskip
+
+\hi{Предлагаемое решение}\quad Совместная оценка шага, выбор стратегии и инструмента, а также решение о передаче сообщения. Исходный каталог и веса основной LLM сохраняются.
+\end{frame}
+
+\begin{frame}{Архитектура TCIN (Tool-Conditioned Intervention Network)}
+\centering
+\resizebox{!}{.80\textheight}{\input{figures/network}}
+\end{frame}
+
+\begin{frame}{Контрфактическая оценка рекомендации}
+Из одного состояния $h$ сравниваем продолжения с сообщением $f=(c,u)$ и без него. Через $Y$ обозначим результат проверки задания.
+\[
+ \widetilde\Delta(h,f)=\frac{1}{K}\sum_{k=1}^{K}
+ \bigl(Y_k(f)-Y_k(\varnothing)\bigr).
+\]
+\begin{itemize}
+\item Актор может проигнорировать рекомендацию.
+\item Для обучения сохраняются в том числе отрицательные разности.
+\item При применении выбираем наиболее вероятную стратегию, затем инструмент. Если прогноз эффекта неположителен, пропускаем сообщение.
+\end{itemize}
+\medskip
+\hi{Функция потерь}\quad
+$L=L_q+L_c+L_u+L_{\rm pref}+L_\Delta$.
+\end{frame}
+
+\begin{frame}{Формирование корпуса}
+\begin{tabularx}{\linewidth}{Yrrrr}\toprule
+Источник & Обучение & Валидация & Тест & Всего\\\midrule
+Состояния по $\tau$-bench Retail & 1512 & 44 & 444 & 2000\\
+Симулятор Service World & 192 & 48 & 48 & 288\\\midrule
+Всего & 1704 & 92 & 492 & 2288\\\bottomrule
+\end{tabularx}
+\medskip
+\begin{itemize}
+\item Для 500 задач интернет-магазина построено по 4 состояния с разметкой аспектов, стратегий и допустимых инструментов.
+\item В симуляторе для каждого состояния исполнено 5 вариантов сообщения и контроль по 3 раза. Получено \hi{5184 продолжения}.
+\item Эффекты измерены для программного стохастического агента. Переносимость на LLM проверяется отдельно.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Результаты обучения}
+\small
+Адаптация контекста с LoRA ранга 8. Выходные слои FP32. Эпоха выбирается по валидационной потере.
+\medskip
+\begin{tabularx}{\linewidth}{Ylrrrr}\toprule
+Энкодер & Базовые веса & Стратегия & Пара & MRR & MAE эффекта\\\midrule
+Harrier 270M & FP16 & 0,980 & 0,659 & 0,826 & 0,119\\
+Harrier 0,6B & FP16 & 0,980 & 0,843 & 0,923 & \hi{0,085}\\
+Qwen3 4B & NF4, расчет FP16 & 0,990 & \hi{0,868} & \hi{0,934} & 0,093\\
+Qwen3 8B & NF4, расчет FP16 & 0,980 & 0,848 & 0,925 & 0,093\\\bottomrule
+\end{tabularx}
+\medskip
+
+Для пары требуются верная стратегия и допустимый инструмент. MRR считается при заданной стратегии на 492 состояниях. Для MAE доступны 240 измеренных эффектов.
+\medskip
+
+В отдельной проверке на 270M порог передачи позволил пропустить 246 сообщений при том же результате, 184 решения из 192 в симуляторе.
+\end{frame}
+
+\begin{frame}{Перенос ранжирования на новые инструменты}
+\small
+Для Qwen3 8B сопоставлялись места следующего фактически вызванного API на отложенных префиксах диалогов.
+\medskip
+\begin{tabularx}{\linewidth}{Yrrrr}\toprule
+&\multicolumn{2}{c}{API-Bank, 53 API}&\multicolumn{2}{c}{ToolACE, 3--6 API}\\
+Способ & В первых 3 & MRR & В первых 3 & MRR\\\midrule
+Исходный косинус & 19/24 & 0,685 & 33/35 & 0,541\\
+Косинус с LoRA & 8/24 & 0,325 & 34/35 & 0,415\\
+Ранжирование TCIN & 0/24 & 0,037 & 35/35 & 0,652\\\bottomrule
+\end{tabularx}
+\medskip
+\begin{itemize}
+\item На API-Bank одни и те же 3 имени занимают первые места.
+\item На новых диалогах Level 3 при переходе к исходному косинусу для широкого каталога MRR меняется с 0,273 до 0,666.
+\item В основном агентском эксперименте используется исходная политика TCIN.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Набор Workbench v2}
+\begin{columns}[T,onlytextwidth]
+\column{.47\linewidth}
+\hi{80 двухходовых сценариев}
+\begin{itemize}
+\item Счета и складские остатки.
+\item Бронирование и замена.
+\item Календарь и черновики.
+\item Исправление функции.
+\item Поиск по архиву источников.
+\end{itemize}
+\column{.49\linewidth}
+\hi{Проверка обоих ходов}
+\begin{itemize}
+\item Поля итогового ответа.
+\item Обязательные наблюдения.
+\item Порядок операций записи.
+\item Состояние среды и отсутствие посторонних изменений.
+\end{itemize}
+\end{columns}
+\medskip
+
+Для 10 семейств подготовлено по 8 вариантов. Доступно 19 инструментов, от 2 до 7 в задании. Эталонный решатель прошел все 160 ходов.
+\end{frame}
+
+\begin{frame}{Схема сравнения}
+\begin{itemize}
+\item \hi{9 акторов}\quad Qwen3 14B и 32B, DeepSeek V4.1 Flash, GPT-6 Luna, Claude Haiku 5.5, GLM 5.3 Flash, Gemma 4 26B, Ministral 14B и Llama 4 Scout.
+\item \hi{4 обвязки}\quad Native, LangGraph, Codex CLI и Claude Code с общими прикладными инструментами.
+\item \hi{4 режима}\quad Без сообщений, TCIN 0,6B, 4B и 8B.
+\end{itemize}
+\[
+ 9\cdot4\cdot4\cdot80=11\,520\ \text{эпизодов}.
+\]
+\small
+Сравниваем парные исходы на одинаковых заданиях. Для интервалов повторно выбираем целые семейства. В итоговой панели учитываем доступный завершенный повтор после остановки. Первые попытки проверяем отдельно.
+\end{frame}
+
+\begin{frame}{Результаты по всей панели}
+\small
+В каждом режиме 2880 эпизодов. Переходы считаются относительно того же актора без TCIN. Интервалы приведены в процентных пунктах.
+\medskip
+\begin{tabularx}{\linewidth}{Yrrrrr}\toprule
+Режим & Решено & Доля, \% & $0\to1$ / $1\to0$ & Разность & 95\,\% интервал\\\midrule
+Без TCIN & 567 & 19,69 & & &\\
+Harrier 0,6B & 568 & 19,72 & 100 / 99 & $+0{,}03$ & $[-0{,}83;0{,}87]$\\
+Qwen3 4B & 551 & 19,13 & 93 / 109 & $-0{,}56$ & $[-1{,}88;0{,}45]$\\
+Qwen3 8B & \hi{603} & \hi{20,94} & 120 / 84 & $+1{,}25$ & $[-0{,}38;3{,}19]$\\\bottomrule
+\end{tabularx}
+\medskip
+
+По первым попыткам разность для 8B составляет $+1{,}22$ п.п. На 1921 сочетании с завершением всех режимов она равна $+0{,}47$ п.п.
+
+\medskip
+В заранее выбранном сравнении Harrier 0,6B с Qwen3 14B в Native получено $+3{,}75$ п.п. при интервале $[-2{,}50;12{,}50]$.
+\end{frame}
+
+\begin{frame}{Изменение доли решений по акторам}
+\centering
+\pic{.82}{net-actor}
+
+\small Для 2 акторов Qwen с TCIN 8B получено 40 дополнительных решений. У остальных 7 суммарно потеряно 4.
+\end{frame}
+
+\begin{frame}{Сравнение обвязок}
+В каждом столбце для одной обвязки учитываются 720 эпизодов. В таблице приведено число полностью решенных заданий.
+\bigskip
+
+\begin{tabularx}{\linewidth}{Yrrrrr}\toprule
+Обвязка & Без TCIN & 0,6B & 4B & 8B & Разность для 8B, п.п.\\\midrule
+Native & 150 & 153 & 150 & 165 & $+2{,}08$\\
+LangGraph & 149 & 155 & 153 & 162 & $+1{,}81$\\
+Codex CLI & 136 & 129 & 122 & 138 & $+0{,}28$\\
+Claude Code & 132 & 131 & 126 & 138 & $+0{,}83$\\\bottomrule
+\end{tabularx}
+\bigskip
+
+Для 8B разность положительна во всех 4 случаях. Интервалы по семействам заданий включают 0. Результаты относятся к конфигурациям с общим набором инструментов.
+\end{frame}
+
+\begin{frame}{Изменение доли решений по типам задач}
+\centering
+\pic{.80}{net-family}
+
+\small На сверку остатков приходится 24 дополнительных решения с TCIN 8B. Из них 20 приходятся на акторов Qwen.
+\end{frame}
+
+\begin{frame}{Пример прохождения задания}
+\small
+\hi{Сверка остатков, Qwen3 14B, Codex CLI.}\quad Нужно посчитать доступное количество товара и после исключения спорной партии определить дефицит.
+\medskip
+
+\begin{tabularx}{\linewidth}{Ycc}\toprule
+Проверка & Без TCIN & С TCIN 8B\\\midrule
+Запрошены остатки и список документов & Да & Да\\
+Прочитан действующий документ & Нет & Да\\
+Количество на первом ходе & 15 & 15\\
+Дефицит после исключения партии & 4 & \hi{29}\\
+Число решений актора & 3 & 4\\\bottomrule
+\end{tabularx}
+\medskip
+
+После выдачи рекомендации открыть файл агент получил правило для расчета. В этой паре успешное прохождение потребовало дополнительного шага.
+\end{frame}
+
+\begin{frame}{Проверка качества оценивания}
+\small
+В 1660 эпизодах из 11\,520 единственное расхождение связано с названием действия. Для проверки рассмотрены допустимые по смыслу варианты при подтвержденном результате операции.
+\medskip
+
+\begin{tabularx}{\linewidth}{Yrrr}\toprule
+Критерий & Без TCIN & С 8B & Разность, п.п.\\\midrule
+Исходный контракт & 567 & 603 & $+1{,}25$\\
+Расширенный словарь по 2 разметкам & 730 & 765 & $+1{,}22$\\
+Словарь, форма идентификатора и история поиска & 953 & 967 & $+0{,}49$\\\bottomrule
+\end{tabularx}
+\medskip
+
+По последнему критерию с Harrier решено 968 заданий. Разница с 8B составляет 1 задание.
+
+\medskip
+Из 204 пар с различным строгим исходом для 8B при отдельной смысловой проверке 82 в пользу TCIN, 45 в пользу контроля и 77 равных.
+\end{frame}
+
+\begin{frame}{Длина траекторий и время выполнения}
+\small
+\begin{tabularx}{\linewidth}{Yrrr}\toprule
+Режим & Решений LLM & Расчет TCIN за вызов, мс & За эпизод, с\\\midrule
+Без TCIN & 5,91 & & 36,74\\
+Harrier 0,6B & 5,88 & 106 & 37,42\\
+Qwen3 4B & 5,89 & 510 & 38,11\\
+Qwen3 8B & 6,03 & 894 & 42,81\\\bottomrule
+\end{tabularx}
+\medskip
+
+Время одного вычисления TCIN измерено локально. Для эпизода приведена \hi{расчетная} длительность при общем среднем времени решения для данного актора и обвязки, с ограничением крайних значений и без очереди.
+\medskip
+
+При подключении 8B траектория короче в 724 парах и длиннее в 836. В остальных 1320 длина совпадает.
+\end{frame}
+
+\begin{frame}{Результаты работы}
+\begin{itemize}
+\item Разработана TCIN и обучены 4 варианта модели. Подготовлен корпус с альтернативными продолжениями.
+\item Реализована проверка на 80 сценариях в 4 агентских обвязках. Собрано и повторно проверено 11\,520 итоговых эпизодов.
+\item Наибольшая доля решений получена с TCIN 8B. Общая разность составляет \hi{$+1{,}25$ п.п.} Интервал включает нулевое изменение.
+\item Наиболее перспективным для дальнейшей проверки оказалось получение недостающих сведений в расчетных задачах с акторами Qwen.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Исходный код и материалы работы}
+\centering
+\begin{columns}[T,onlytextwidth]
+\column{.32\linewidth}\centering
+\href{https://github.com/Denigmma/TCIN-harness-optimization}{\qrcode[height=3.45cm,hyperlink=false]{https://github.com/Denigmma/TCIN-harness-optimization}}\par\medskip Исходный код
+\column{.32\linewidth}\centering
+\href{https://www.kaggle.com/datasets/denismuradyan/tcin-harness-optimization}{\qrcode[height=3.45cm,hyperlink=false]{https://www.kaggle.com/datasets/denismuradyan/tcin-harness-optimization}}\par\medskip Данные и результаты
+\column{.32\linewidth}\centering
+\href{https://www.kaggle.com/models/denismuradyan/tcin}{\qrcode[height=3.45cm,hyperlink=false]{https://www.kaggle.com/models/denismuradyan/tcin}}\par\medskip Веса TCIN
+\end{columns}
+\end{frame}
+\end{document}
