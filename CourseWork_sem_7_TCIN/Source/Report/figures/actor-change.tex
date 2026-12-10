@@ -1,0 +1,19 @@
+\begin{tikzpicture}[x=0.72cm,y=0.95cm,font=\small]
+\foreach \x in {-2,0,2,4,6,8,10}{
+ \draw[ink!17] (\x,0.55)--(\x,5.55);
+ \node[below] at (\x,0.55) {\x};
+}
+\draw[ink,thin] (0,0.55)--(0,5.55);
+\foreach \name/\y/\a/\b in
+ {Qwen3 14B/5/4.1667/10,Qwen3 32B/4/-1.6667/2.50,DeepSeek V4.1 Flash/3/1.25/2.0833,GPT-6 Luna/2/-1.6667/-0.4167,Claude Haiku 5.5/1/-1.25/-1.67}{
+ \node[anchor=east] at (-2.55,\y) {\name};
+ \fill[sea] (0,\y+0.03) rectangle (\a,\y+0.31);
+ \fill[wine] (0,\y-0.31) rectangle (\b,\y-0.03);
+ \fill[wine] (\b,\y-0.17) circle (1.3pt);
+}
+\node[below] at (4,-0.05) {Изменение доли полностью решённых задач, п.\,п.};
+\fill[sea] (-1,6.0) rectangle (-0.55,6.23);
+\node[right] at (-0.5,6.115) {TCIN Harrier 0,6B};
+\fill[wine] (4.95,6.0) rectangle (5.40,6.23);
+\node[right] at (5.45,6.115) {TCIN Qwen3 8B};
+\end{tikzpicture}
